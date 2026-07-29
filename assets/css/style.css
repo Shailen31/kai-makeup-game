@@ -1,4 +1,4 @@
-/* ============ Glam Runway — mobile-first ============ */
+/* ============ Kairo's Make up Extravaganza — mobile-first ============ */
 :root{
   --bg:#150c1c;
   --bg2:#22122e;
@@ -63,8 +63,11 @@ body{
   pointer-events:none;
 }
 .home-head{position:relative;margin-top:8px}
-.logo{margin:0;font-size:38px;letter-spacing:.5px;font-weight:900;color:var(--gold);text-shadow:0 3px 0 #8a5b00}
-.logo span{color:var(--pink2);display:block;font-size:30px;margin-top:-6px}
+.logo{margin:0;font-size:clamp(30px,10vw,40px);letter-spacing:.5px;font-weight:900;
+  color:var(--gold);text-shadow:0 3px 0 #8a5b00;line-height:1.02}
+/* second line is long — scale it to the viewport so it never wraps mid-word */
+.logo span{display:block;color:var(--pink2);font-size:clamp(15px,5.4vw,21px);
+  letter-spacing:.4px;margin-top:2px;text-shadow:0 2px 0 #7a2452}
 .tagline{margin:4px 0 0;color:var(--muted);font-size:13px;letter-spacing:2px;text-transform:uppercase}
 .home-doll{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
 .home-doll svg{height:100%;max-height:340px;width:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
@@ -262,5 +265,6 @@ body{
 @media (max-height:640px){
   .item-tray{height:98px}
   .item{width:70px;height:82px}
-  .logo{font-size:32px}
+  .logo{font-size:28px}
+  .logo span{font-size:16px}
 }

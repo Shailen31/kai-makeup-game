@@ -306,7 +306,7 @@ else if (entry === 'brief') { nextTheme(); paintTheme(); show('theme'); }
 else if (entry === 'result') { ui.practice = true; nextTheme(); randomLook(); judge(); }
 else show('home');
 
-window.GLAM = {
+window.KAIRO = {
   get state() { return S; },
   ITEMS, scoreOutfit,
   reset() { S = { ...DEFAULTS, owned: starterOwned(), outfit: starterLook(), queue: [] }; persist(); show('home'); },

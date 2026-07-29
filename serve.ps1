@@ -1,5 +1,5 @@
 <#
-  Local dev server for Glam Runway.
+  Local dev server for Kairo's Make up Extravaganza.
   ES modules need http:// (file:// is blocked by CORS), so run this and
   open the printed URL on your phone over the same Wi-Fi.
 
@@ -14,7 +14,7 @@ $ip = (Get-NetIPAddress -AddressFamily IPv4 |
        Select-Object -First 1).IPAddress
 
 Write-Host ""
-Write-Host "  Glam Runway serving $root" -ForegroundColor Magenta
+Write-Host "  Kairo's Make up Extravaganza serving $root" -ForegroundColor Magenta
 Write-Host "  this machine : http://localhost:$Port" -ForegroundColor Cyan
 if ($ip) { Write-Host "  your phone   : http://${ip}:$Port" -ForegroundColor Cyan }
 Write-Host "  Ctrl+C to stop"

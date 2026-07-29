@@ -50,7 +50,7 @@ export function shade(hex, dl = -0.12, ds = 0) {
 }
 
 /* ---------- storage ---------- */
-const KEY = 'glamrunway.save.v1';
+const KEY = 'kairo.makeup.save.v1';
 
 export function load(fallback) {
   try {

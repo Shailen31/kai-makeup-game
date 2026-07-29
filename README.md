@@ -1,4 +1,4 @@
-# Glam Runway
+# Kairo's Make up Extravaganza
 
 Mobile-browser dress-up + makeup game. Vanilla JS, inline SVG, no build step, no
 dependencies, no network calls, single player only.
@@ -79,9 +79,9 @@ per-brief `weights` / `formality` / `makeup` / `palette` in `themes.js`.
 
 ## Save data
 
-One `localStorage` key, `glamrunway.save.v1`: coins, rounds played, best score,
+One `localStorage` key, `kairo.makeup.save.v1`: coins, rounds played, best score,
 owned item ids, current look, skin tone. Items dropped from the catalogue are
-pruned on load. `GLAM.reset()` in the console wipes progress.
+pruned on load. `KAIRO.reset()` in the console wipes progress.
 
 ## Not included, on purpose
 
