@@ -1,0 +1,23 @@
+<#
+  Local dev server for Glam Runway.
+  ES modules need http:// (file:// is blocked by CORS), so run this and
+  open the printed URL on your phone over the same Wi-Fi.
+
+  Usage:  .\serve.ps1            # port 8080
+          .\serve.ps1 -Port 9000
+#>
+param([int]$Port = 8080)
+
+$root = $PSScriptRoot
+$ip = (Get-NetIPAddress -AddressFamily IPv4 |
+       Where-Object { $_.IPAddress -notlike '127.*' -and $_.PrefixOrigin -ne 'WellKnown' } |
+       Select-Object -First 1).IPAddress
+
+Write-Host ""
+Write-Host "  Glam Runway serving $root" -ForegroundColor Magenta
+Write-Host "  this machine : http://localhost:$Port" -ForegroundColor Cyan
+if ($ip) { Write-Host "  your phone   : http://${ip}:$Port" -ForegroundColor Cyan }
+Write-Host "  Ctrl+C to stop"
+Write-Host ""
+
+python -m http.server $Port --directory $root --bind 0.0.0.0

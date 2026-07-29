@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<title>device frames</title>
+<style>
+ body{margin:0;background:#0b0710;font:11px monospace;color:#8f7;display:flex;gap:10px;padding:8px}
+ figure{margin:0}
+ iframe{border:1px solid #444;display:block;background:#000}
+ figcaption{padding:3px 0}
+</style>
+<script>
+ const screen_ = (location.hash||'#home').slice(1);
+ const sizes = [[360,780,'small 360'],[390,844,'iPhone 390'],[430,932,'large 430']];
+ document.write(sizes.map(([w,h,label])=>
+   `<figure><figcaption>${label} — #${screen_}</figcaption>`+
+   `<iframe src="/index.html#${screen_}" width="${w}" height="${h}" scrolling="no" onload="noanim(this)"></iframe></figure>`).join(''));
+ // headless screenshots freeze CSS animations at frame 0 — kill them for capture
+ function noanim(f){
+   const d=f.contentDocument, st=d.createElement('style');
+   st.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';
+   d.head.appendChild(st);
+ }
+</script>

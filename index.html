@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1b0f22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Glam Runway</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ================= HOME ================= -->
+  <section class="screen is-active" id="screen-home">
+    <div class="home-bg"></div>
+    <header class="home-head">
+      <h1 class="logo">Glam<span>Runway</span></h1>
+      <p class="tagline">Style it. Strut it. Score it.</p>
+    </header>
+
+    <div class="home-doll" id="home-doll"></div>
+
+    <div class="home-stats">
+      <div class="stat"><span class="stat-ico">🪙</span><b id="home-coins">0</b><small>coins</small></div>
+      <div class="stat"><span class="stat-ico">🏆</span><b id="home-level">1</b><small>level</small></div>
+      <div class="stat"><span class="stat-ico">👗</span><b id="home-owned">0</b><small>items</small></div>
+    </div>
+
+    <div class="home-actions">
+      <button class="btn btn-primary btn-lg" id="btn-play">Enter Contest</button>
+      <button class="btn btn-ghost" id="btn-freeplay">Free Styling</button>
+    </div>
+
+    <p class="home-note">Best score <b id="home-best">—</b> · <span id="home-rounds">0</span> contests judged</p>
+  </section>
+
+  <!-- ================= THEME INTRO ================= -->
+  <section class="screen" id="screen-theme">
+    <div class="theme-card">
+      <p class="theme-kicker">Round <span id="theme-round">1</span> · Today's brief</p>
+      <div class="theme-emoji" id="theme-emoji">🌴</div>
+      <h2 class="theme-name" id="theme-name">Beach Party</h2>
+      <p class="theme-desc" id="theme-desc"></p>
+      <ul class="theme-brief" id="theme-brief"></ul>
+      <div class="theme-judges" id="theme-judges"></div>
+      <button class="btn btn-primary btn-lg" id="btn-to-studio">Open Wardrobe</button>
+    </div>
+  </section>
+
+  <!-- ================= STUDIO (dress up) ================= -->
+  <section class="screen" id="screen-studio">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-studio-back" aria-label="Back">‹</button>
+      <div class="topbar-theme">
+        <span id="studio-theme-emoji">🌴</span>
+        <b id="studio-theme-name">Beach Party</b>
+      </div>
+      <div class="coin-pill"><span>🪙</span><b id="studio-coins">0</b></div>
+    </header>
+
+    <div class="stage">
+      <div class="stage-bg" id="stage-bg"></div>
+      <div class="doll-wrap" id="studio-doll"></div>
+      <div class="stage-side">
+        <button class="side-btn" id="btn-undress" title="Clear all">🧺</button>
+        <button class="side-btn" id="btn-random" title="Surprise me">🎲</button>
+        <button class="side-btn" id="btn-skin" title="Model">🙋‍♀️</button>
+      </div>
+      <div class="live-hint" id="live-hint"></div>
+    </div>
+
+    <nav class="cat-bar" id="cat-bar"></nav>
+    <div class="sub-bar" id="sub-bar"></div>
+    <div class="item-tray" id="item-tray"></div>
+
+    <footer class="studio-foot">
+      <div class="slot-dots" id="slot-dots"></div>
+      <button class="btn btn-primary" id="btn-judge">Hit the Runway</button>
+    </footer>
+  </section>
+
+  <!-- ================= RESULT ================= -->
+  <section class="screen" id="screen-result">
+    <div class="runway">
+      <div class="runway-lights"></div>
+      <div class="doll-wrap doll-strut" id="result-doll"></div>
+    </div>
+
+    <div class="result-sheet">
+      <div class="score-head">
+        <div class="stars" id="result-stars"></div>
+        <div class="score-num"><b id="result-score">0</b><small>/100</small></div>
+        <p class="score-verdict" id="result-verdict"></p>
+      </div>
+
+      <div class="breakdown" id="result-breakdown"></div>
+
+      <div class="judge-cards" id="result-judges"></div>
+
+      <div class="reward" id="result-reward"></div>
+
+      <div class="result-actions">
+        <button class="btn btn-ghost" id="btn-retry">Restyle</button>
+        <button class="btn btn-primary" id="btn-next">Next Round</button>
+      </div>
+      <button class="btn btn-flat" id="btn-home">Back to Home</button>
+    </div>
+  </section>
+
+  <!-- ================= TOAST ================= -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script type="module" src="assets/js/game.js"></script>
+</body>
+</html>

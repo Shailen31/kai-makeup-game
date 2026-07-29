@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glam Runway — art sheet</title>
+<style>
+  body{margin:0;background:#191021;color:#f4ecff;font:13px/1.3 Verdana,sans-serif}
+  h2{margin:16px 10px 6px;font-size:13px;color:#ff8fc0;letter-spacing:1px;text-transform:uppercase}
+  .row{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px}
+  .cell{background:#2a1638;border:1px solid #4a2b5e;border-radius:10px;padding:4px;text-align:center;width:150px}
+  .cell svg{width:100%;height:280px}
+  .cell.sm{width:100px}
+  .cell.sm svg{height:90px}
+  .cap{font-size:10px;color:#b79bcb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script type="module">
+import { itemsInSlot, SLOTS } from '../assets/js/catalog.js';
+import { renderDoll, renderThumb } from '../assets/js/doll.js';
+import { SKINS } from '../assets/js/parts.js';
+
+const one = (slot, shape, n = 0) => itemsInSlot(slot).filter((i) => i.shape === shape)[n];
+const shapes = (slot) => [...new Set(itemsInSlot(slot).map((i) => i.shape))];
+const H = shapes('hair'), D = shapes('dress'), S = shapes('shoes'),
+      A = shapes('acc'), L = shapes('lips'), E = shapes('eyes');
+
+const cell = (svg, cap, cls = '') => `<div class="cell ${cls}">${svg}<div class="cap">${cap}</div></div>`;
+const section = (title, cells) => `<h2>${title}</h2><div class="row">${cells.join('')}</div>`;
+
+const html = [];
+
+html.push(section('Full dolls — every outfit', D.map((sh, i) => cell(renderDoll({
+  hair: one('hair', H[i % H.length], i % 3).id,
+  dress: one('dress', sh).id,
+  shoes: one('shoes', S[i % S.length]).id,
+  lips: one('lips', L[i % L.length]).id,
+  eyes: one('eyes', E[i % E.length]).id,
+  blush: one('blush', 'rosy').id,
+  acc: [one('acc', A[i % A.length]).id],
+}, SKINS[i % SKINS.length]), sh))));
+
+html.push(section('Every hairstyle', H.map((sh) => cell(renderDoll({
+  hair: one('hair', sh).id, dress: one('dress', 'cocktail').id, shoes: one('shoes', 'heels').id,
+  lips: one('lips', 'matte').id, eyes: one('eyes', 'winged').id, blush: one('blush', 'rosy').id, acc: [],
+}, SKINS[0]), sh))));
+
+html.push(section('Every accessory', A.map((sh) => cell(renderDoll({
+  hair: one('hair', 'long').id, dress: one('dress', 'gown').id, shoes: one('shoes', 'heels').id,
+  lips: one('lips', 'bold').id, eyes: one('eyes', 'smoky').id, blush: one('blush', 'peach').id,
+  acc: [one('acc', sh).id],
+}, SKINS[1]), sh))));
+
+html.push(section('Every shoe', S.map((sh) => cell(renderDoll({
+  hair: one('hair', 'bob').id, dress: one('dress', 'mini').id, shoes: one('shoes', sh).id,
+  lips: one('lips', 'glossy').id, eyes: one('eyes', 'soft').id, blush: one('blush', 'peach').id, acc: [],
+}, SKINS[2]), sh))));
+
+html.push(section('Makeup combos', L.flatMap((lp) => E.map((ey) => cell(renderDoll({
+  hair: one('hair', 'long').id, dress: one('dress', 'cocktail').id, shoes: one('shoes', 'heels').id,
+  lips: one('lips', lp, 2).id, eyes: one('eyes', ey, 3)?.id ?? one('eyes', ey).id,
+  blush: one('blush', 'rosy').id, acc: [],
+}, SKINS[0]), `${lp}/${ey}`))).slice(0, 10)));
+
+for (const slot of Object.keys(SLOTS)) {
+  html.push(section(`Tray thumbs — ${slot}`,
+    itemsInSlot(slot).slice(0, 12).map((it) => cell(renderThumb(it, SKINS[0]), it.name, 'sm'))));
+}
+
+document.getElementById('out').innerHTML = html.join('');
+</script>
+</body>
+</html>
