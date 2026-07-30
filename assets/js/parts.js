@@ -184,94 +184,69 @@ export const HAIR = {
 };
 
 /* ---------------------------------------------- dresses / outfits */
+/* ---------------------------------------------- dresses
+   Every outfit is a dress. Trousers and two-piece sets were dropped: the gap
+   between legs kept surviving background removal as a white stripe, and the
+   pieces came back from the generator as flat-lays that had to be rescaled
+   apart. A single dress silhouette avoids both, and the wardrobe reads better
+   on the model.
+
+   Rather than hand-drawing fifteen paths, dresses are parametric: a bodice
+   trapezoid over a skirt that flares from the waist to a given hem. These SVGs
+   are the control input for generation and the fallback if a photo is missing,
+   so they only need the right proportions, not detail. */
+const mkDress = ({ hem, hemHalf, waist = 252, waistHalf = 30, chest = 148, chestHalf = 27,
+                   straps = 0, tiers = 0, collar = 0 }) => ({
+  view: `${150 - hemHalf - 8} ${chest - 22} ${(hemHalf + 8) * 2} ${hem - chest + 44}`,
+  draw: (c, c2) => {
+    const sh = c2 || shade(c, -0.12);
+    const strapArt = straps === 1
+      ? `<path d="M${150 - chestHalf + 6} ${chest} q-4 -14 -12 -16 M${150 + chestHalf - 6} ${chest} q4 -14 12 -16"
+              stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`
+      : straps === 2
+        ? `<path d="M${150 - chestHalf + 4} ${chest} l-6 -18 h10 l4 18Z M${150 + chestHalf - 4} ${chest} l6 -18 h-10 l-4 18Z" fill="${c}"/>`
+        : '';
+    const tierArt = tiers
+      ? `<g stroke="${sh}" stroke-width="3.5" fill="none">` + Array.from({ length: tiers }, (_, i) => {
+        const t = (i + 1) / (tiers + 1);
+        const y = waist + (hem - waist) * t;
+        const half = waistHalf + (hemHalf - waistHalf) * t;
+        return `<path d="M${150 - half} ${y} q${half} ${8} ${half * 2} 0"/>`;
+      }).join('') + '</g>'
+      : '';
+    const collarArt = collar
+      ? `<path d="M${150 - 13} ${chest - 2} l13 16 l13 -16" stroke="${sh}" stroke-width="3" fill="none"/>`
+      : '';
+    return `<g>
+      <path d="M${150 - chestHalf} ${chest} q${chestHalf} -9 ${chestHalf * 2} 0
+               L${150 + waistHalf} ${waist} h${-waistHalf * 2}Z" fill="${c}"/>
+      <path d="M${150 - waistHalf} ${waist} h${waistHalf * 2}
+               L${150 + hemHalf} ${hem} q${-hemHalf} ${12} ${-hemHalf * 2} 0Z" fill="${c}"/>
+      <path d="M${150 - waistHalf} ${waist} h${waistHalf * 2}" stroke="${sh}" stroke-width="4"/>
+      ${tierArt}${strapArt}${collarArt}
+    </g>`;
+  },
+});
+
 export const DRESS = {
-  swimsuit: {
-    view: '104 140 92 180',
-    draw: (c, c2) => `<g stroke="${shade(c, -0.18)}" stroke-width="2.5">
-      <path d="M120 150 q30 -8 60 0 v30 q-30 12 -60 0Z" fill="${c}"/>
-      <path d="M118 246 q32 -8 64 0 q-2 30 -10 48 h-44 q-8 -18 -10 -48Z" fill="${c2 || c}"/>
-      <path d="M128 150 l-4 -10 M172 150 l4 -10" stroke="${c}" stroke-width="5" stroke-linecap="round"/></g>`,
-  },
-  gown: {
-    view: '86 140 128 430',
-    draw: (c, c2) => `<g>
-      <path d="M126 146 q24 -8 48 0 l6 108 h-60Z" fill="${c}"/>
-      <path d="M120 254 h60 q26 130 32 300 h-124 q6 -170 32 -300Z" fill="${c}"/>
-      <path d="M150 254 q14 150 10 300 h-20 q-4 -150 10 -300Z" fill="${c2 || shade(c, -0.08)}" opacity=".55"/>
-      <path d="M126 146 q24 -8 48 0" stroke="${c2 || shade(c, .12)}" stroke-width="4" fill="none"/></g>`,
-  },
-  cocktail: {
-    view: '96 140 108 300',
-    draw: (c, c2) => `<g>
-      <path d="M120 148 q30 -10 60 0 l4 100 h-68Z" fill="${c}"/>
-      <path d="M116 248 h68 q14 90 16 174 h-100 q2 -84 16 -174Z" fill="${c}"/>
-      <path d="M114 248 h72" stroke="${c2 || shade(c, -0.14)}" stroke-width="6"/>
-      <path d="M120 148 q30 -10 60 0" stroke="${shade(c, .14)}" stroke-width="3" fill="none"/></g>`,
-  },
-  sundress: {
-    view: '92 138 116 290',
-    draw: (c, c2) => `<g>
-      <path d="M124 150 q26 -8 52 0 l4 96 h-60Z" fill="${c}"/>
-      <path d="M118 246 h64 q18 76 22 152 h-108 q4 -76 22 -152Z" fill="${c2 || c}"/>
-      <path d="M132 150 q-4 -12 -12 -14 M168 150 q4 -12 12 -14" stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none"/>
-      <path d="M116 246 h68" stroke="${shade(c, -0.16)}" stroke-width="4"/></g>`,
-  },
-  mini: {
-    view: '104 140 92 240',
-    draw: (c, c2) => `<g>
-      <path d="M122 148 q28 -10 56 0 l4 100 h-64Z" fill="${c}"/>
-      <path d="M118 248 h64 l10 96 h-84Z" fill="${c2 || c}"/>
-      <path d="M116 248 h68" stroke="${shade(c, -0.16)}" stroke-width="5"/></g>`,
-  },
-  suit: {
-    view: '86 140 128 420',
-    draw: (c, c2) => `<g>
-      <path d="M116 292 h68 l6 256h-32l-8 -180 -8 180h-32Z" fill="${c2 || shade(c, -0.1)}"/>
-      <path d="M150 142 q34 0 40 22 q6 40 4 132 h-88 q-2 -92 4 -132 q6 -22 40 -22Z" fill="${c}"/>
-      <path d="M150 142 l-16 12 l16 42 l16 -42Z" fill="#fff" opacity=".9"/>
-      <path d="M134 154 l-8 60 l24 -18Z M166 154 l8 60 l-24 -18Z" fill="${shade(c, -0.12)}"/></g>`,
-  },
-  jumpsuit: {
-    view: '92 140 116 420',
-    draw: (c, c2) => `<g>
-      <path d="M122 148 q28 -10 56 0 l4 100 h-64Z" fill="${c}"/>
-      <path d="M118 248 h64 l4 300 h-30 l-6 -180 -6 180 h-30Z" fill="${c2 || c}"/>
-      <path d="M116 248 h68" stroke="${shade(c, .18)}" stroke-width="5"/></g>`,
-  },
-  bridal: {
-    view: '70 140 160 440',
-    draw: (c, c2) => `<g>
-      <path d="M126 146 q24 -8 48 0 l6 104 h-60Z" fill="${c}"/>
-      <path d="M120 250 h60 q46 130 56 298 h-172 q10 -168 56 -298Z" fill="${c}"/>
-      <path d="M120 250 h60 q20 60 26 110 h-112 q6 -50 26 -110Z" fill="${c2 || '#ffffff'}" opacity=".5"/>
-      <path d="M78 548 q72 -26 144 0" stroke="${shade(c, -0.06)}" stroke-width="5" fill="none"/>
-      <path d="M126 146 q24 -8 48 0" stroke="${shade(c, -0.05)}" stroke-width="4" fill="none"/></g>`,
-  },
-  street: {
-    view: '86 132 128 330',
-    draw: (c, c2) => `<g>
-      <path d="M118 250 h64 l8 90 h-80Z" fill="${c2 || shade(c, -0.2)}"/>
-      <path d="M150 140 q36 0 42 24 q4 44 2 96 h-88 q-2 -52 2 -96 q6 -24 42 -24Z" fill="${c}"/>
-      <path d="M132 140 q18 22 36 0 q-6 20 -18 22 q-12 -2 -18 -22Z" fill="${shade(c, -0.16)}"/>
-      <path d="M126 214 h48 v14 h-48Z" fill="${shade(c, .12)}" opacity=".7"/></g>`,
-  },
-  sporty: {
-    view: '96 140 108 420',
-    draw: (c, c2) => `<g>
-      <path d="M124 150 q26 -8 52 0 v54 q-26 8 -52 0Z" fill="${c}"/>
-      <path d="M120 264 h60 l4 284 h-28 l-6 -170 -6 170 h-28Z" fill="${c2 || shade(c, -0.24)}"/>
-      <path d="M126 268 q24 -6 48 0" stroke="${c}" stroke-width="5" fill="none"/>
-      <path d="M131 150 l-3 -8 M169 150 l3 -8" stroke="${c}" stroke-width="4" stroke-linecap="round"/></g>`,
-  },
-  boho: {
-    view: '84 138 132 400',
-    draw: (c, c2) => `<g>
-      <path d="M124 150 q26 -8 52 0 l4 90 h-60Z" fill="${c}"/>
-      <path d="M118 240 h64 q26 130 30 288 h-124 q4 -158 30 -288Z" fill="${c}"/>
-      <g stroke="${c2 || shade(c, -0.2)}" stroke-width="4" fill="none">
-        <path d="M112 340 q38 -10 76 0"/><path d="M106 420 q44 -12 88 0"/><path d="M98 496 q52 -12 104 0"/></g>
-      <path d="M128 150 q-6 -12 -14 -12 M172 150 q6 -12 14 -12" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/></g>`,
-  },
+  /* short */
+  tshirt:   mkDress({ hem: 372, hemHalf: 46, waist: 300, waistHalf: 40, chestHalf: 33 }),
+  tennis:   mkDress({ hem: 366, hemHalf: 62, waist: 268, waistHalf: 28, straps: 2, tiers: 1 }),
+  skater:   mkDress({ hem: 380, hemHalf: 74, waist: 258, waistHalf: 27, straps: 1 }),
+  mini:     mkDress({ hem: 384, hemHalf: 42, waist: 256, waistHalf: 28 }),
+  /* knee */
+  sundress: mkDress({ hem: 436, hemHalf: 68, waist: 250, waistHalf: 28, straps: 1 }),
+  shirt:    mkDress({ hem: 440, hemHalf: 56, waist: 258, waistHalf: 33, collar: 1 }),
+  sheath:   mkDress({ hem: 442, hemHalf: 40, waist: 254, waistHalf: 30 }),
+  cocktail: mkDress({ hem: 434, hemHalf: 80, waist: 252, waistHalf: 27 }),
+  sequin:   mkDress({ hem: 430, hemHalf: 50, waist: 254, waistHalf: 29 }),
+  /* long */
+  slip:     mkDress({ hem: 492, hemHalf: 46, waist: 250, waistHalf: 30, straps: 1 }),
+  kaftan:   mkDress({ hem: 520, hemHalf: 86, waist: 240, waistHalf: 40, chestHalf: 34 }),
+  boho:     mkDress({ hem: 528, hemHalf: 84, waist: 246, waistHalf: 28, straps: 1, tiers: 3 }),
+  gown:     mkDress({ hem: 552, hemHalf: 86, waist: 252, waistHalf: 27 }),
+  ballgown: mkDress({ hem: 552, hemHalf: 104, waist: 250, waistHalf: 26 }),
+  bridal:   mkDress({ hem: 552, hemHalf: 100, waist: 250, waistHalf: 26, tiers: 1 }),
 };
 
 /* ---------------------------------------------- shoes */

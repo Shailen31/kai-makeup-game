@@ -150,56 +150,51 @@ NEGATIVE = ("photograph of a room, furniture, stand, plinth, stool, hanger, rail
 # Every prompt states the silhouette in words as well as pixels, because the first gown
 # run came back as a fitted mermaid cut against a straight-taper rig path, leaving a wedge
 # down each side. Hence the explicit "fills the full width of the shape" phrasing.
+# One pass per dress: the cartoon look is described here rather than applied as a second
+# restyle, which halves the generations and avoids a second chance to shift geometry.
+# Every prompt states the hem height, because the generator ignores length otherwise —
+# a "mini dress" first came back 1.5x the rig's height.
+DRESS_STYLE = (
+    "Render it as a cute stylised 3D cartoon garment in the look of a modern animated family "
+    "film: smooth simplified fabric, soft cel shading, clean rounded folds, gentle highlights, "
+    "no photographic weave. This is an empty dress photographed by itself with nobody wearing "
+    "it — no person, no doll, no mannequin, no head, no arms, no legs — on a plain flat pure "
+    "white background. Keep the same outline, position and size as the input shape, and keep "
+    "the hem exactly where the input's hem is. Wholesome and kid-friendly, no text."
+)
 PROMPTS = {
-    'gown': "Turn the flat crimson shape into a photorealistic crimson silk evening gown. The "
-            "skirt widens gradually and evenly from the waist to a wide flat hem, filling the "
-            "full width of the shape at the bottom — an even A-line, not a fitted mermaid cut. "
-            "Fitted sleeveless bodice reaching the full width of the shape at the top, softly "
-            "draped satin with gentle specular highlights along the folds. ",
-    'bridal': "Turn the flat ivory shape into a photorealistic ivory bridal gown. Full even "
-              "A-line skirt in soft layered tulle filling the full width of the shape at the hem, "
-              "fitted strapless bodice with delicate lace detail across the front, matte silk "
-              "with a subtle sheen. ",
-    'cocktail': "Turn the flat emerald shape into a photorealistic emerald green cocktail dress. "
-                "Knee-length skirt flaring evenly to fill the full width of the shape at the hem, "
-                "fitted sleeveless bodice, structured satin with crisp folds and a defined waist "
-                "seam. ",
-    'suit': "Turn the flat charcoal shape into a photorealistic charcoal grey tailored trouser "
-            "suit. Single-breasted blazer with notched lapels over a crisp white shirt, "
-            "straight-leg trousers with a pressed centre crease, matte wool weave, filling the "
-            "full width of the shape. ",
-    'sundress': "Turn the flat pale pink shape into a photorealistic blush pink cotton sundress. "
-                "Thin shoulder straps, gathered waist, light knee-length skirt flaring evenly to "
-                "the full width of the shape at the hem, soft breathable cotton with natural "
-                "creases. ",
-    'mini': "Turn the flat magenta shape into a photorealistic magenta mini dress. Short A-line "
-            "skirt filling the full width of the shape at the hem, sleeveless bodice, smooth "
-            "stretch fabric with a slight sheen and clean seams. ",
-    'boho': "Turn the flat golden yellow shape into a photorealistic golden yellow tiered maxi "
-            "dress. Three gathered tiers widening evenly to the full width of the shape at the "
-            "hem, thin shoulder straps, soft flowing crinkled cotton with visible tier seams. ",
-    'jumpsuit': "Turn the flat camel shape into a photorealistic camel coloured wide-leg "
-                "jumpsuit. Sleeveless fitted bodice, defined waist seam, long wide straight "
-                "trouser legs filling the full width of the shape. ",
-    # Two-piece outfits came back as flat-lays: pieces spread across the frame with a wide
-    # gap, so height-scaling shrank each piece and the leggings read as bike shorts. These
-    # two spell out that the pieces are arranged as worn and touching.
-    'street': "Turn the flat charcoal shape into a photorealistic charcoal grey oversized hoodie "
-              "above a short pleated black skirt, arranged exactly as they would sit on a body: "
-              "the hoodie occupies the top half with its hem at the hips, and the skirt is "
-              "clearly visible directly below it with no gap between the two pieces. Chunky "
-              "drawstring hood, ribbed cuffs, heavyweight brushed cotton jersey with relaxed "
-              "folds. The skirt hem reaches the bottom of the shape. ",
-    'sporty': "Turn the flat blue shape into a photorealistic bright blue athletic outfit "
-              "arranged exactly as it would sit on a body: a fitted crop sports top at the top of "
-              "the shape and high-waisted full-length leggings directly beneath it, the two "
-              "pieces touching at the waist with no gap between them. The leggings are long and "
-              "reach all the way to the bottom of the shape. Technical stretch fabric with a "
-              "matte finish. ",
-    'swimsuit': "Turn the flat coral shape into a photorealistic coral two-piece swimsuit. "
-                "Bandeau top and high-waisted bottoms, smooth stretch swim fabric with a slight "
-                "sheen and clean elastic edges. ",
+    'tennis': "Turn the flat shape into a sporty pleated tennis dress: sleeveless with a small "
+              "collar, a fitted bodice and a short knife-pleated skirt ending mid-thigh. ",
+    'tshirt': "Turn the flat shape into a relaxed cotton jersey t-shirt dress: soft boxy shape, "
+              "short sleeves, a plain round neckline and a straight hem at mid-thigh. ",
+    'skater': "Turn the flat shape into a cute skater dress: thin shoulder straps, a fitted "
+              "bodice and a circle skirt that flares out wide and stops above the knee. ",
+    'sundress': "Turn the flat shape into a light cotton sundress: thin shoulder straps, a "
+                "gathered waist and a soft floaty skirt ending at the knee. ",
+    'kaftan': "Turn the flat shape into a flowing beach kaftan: loose and airy with wide "
+              "elbow-length sleeves, a soft V neck, falling straight to mid-calf. ",
+    'shirt': "Turn the flat shape into a crisp shirt dress: a pointed collar, a buttoned "
+             "placket down the front, a tied fabric belt at the waist, hem at the knee. ",
+    'mini': "Turn the flat shape into a sleek fitted mini dress: sleeveless, a straight "
+            "neckline, body-skimming through the hips, hem well above the knee. ",
+    'boho': "Turn the flat shape into a bohemian tiered maxi dress: thin straps and three "
+            "gathered tiers of soft crinkled cotton widening to a full hem at the ankle. ",
+    'slip': "Turn the flat shape into a satin slip dress: narrow straps, a straight neckline, "
+            "cut on the bias so it falls smoothly and closely to mid-calf. ",
+    'sheath': "Turn the flat shape into a tailored sheath dress: sleeveless, a high straight "
+              "neckline, sharply fitted through the waist and hips, hem at the knee. ",
+    'sequin': "Turn the flat shape into a glittering sequinned party dress: covered in tiny "
+              "sparkling sequins that catch the light, sleeveless, hem at the knee. ",
+    'cocktail': "Turn the flat shape into a structured satin cocktail dress: a fitted "
+                "sleeveless bodice, a defined waist seam and a full flared skirt to the knee. ",
+    'gown': "Turn the flat shape into a floor-length silk evening gown: a fitted sleeveless "
+            "bodice and a smooth A-line skirt widening evenly to a wide hem at the floor. ",
+    'ballgown': "Turn the flat shape into a princess ball gown: a fitted strapless bodice and "
+                "an enormous full skirt of layered tulle sweeping to the floor. ",
+    'bridal': "Turn the flat shape into an ivory bridal gown: a fitted strapless lace bodice "
+              "and a full layered tulle skirt falling to the floor. ",
 }
+PROMPTS = {k: v + DRESS_STYLE for k, v in PROMPTS.items()}
 
 SEEDS = {s: 1000 + i for i, s in enumerate(PROMPTS)}
 
@@ -231,7 +226,7 @@ def run(c, shape):
     graph.pop('_comment', None)
     name = c.upload(src)
     graph[N_IMAGE]['inputs']['image'] = name
-    graph[N_POS]['inputs']['prompt'] = PROMPTS[shape] + SUFFIX
+    graph[N_POS]['inputs']['prompt'] = PROMPTS[shape]
     graph[N_NEG]['inputs']['prompt'] = NEGATIVE
     graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/garment_{shape}'
     graph[N_SAMPLER]['inputs']['seed'] = SEEDS[shape]

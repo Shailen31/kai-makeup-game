@@ -13,9 +13,10 @@ import { sceneFor } from '../../assets/js/doll.js';
 import { themeById } from '../../assets/js/themes.js';
 const v=Date.now();
 const M=new URLSearchParams(location.search).get('m')||'a';
-const SHAPES=[['','bare'],['gown','carpet'],['bridal','chapel'],['cocktail','carpet'],
-  ['suit','office'],['sundress','beach'],['mini','club'],['boho','garden'],
-  ['jumpsuit','office'],['street','street'],['sporty','sport'],['swimsuit','beach']];
+const SHAPES=[['','bare'],['tennis','sport'],['tshirt','street'],['skater','garden'],
+  ['sundress','beach'],['kaftan','beach'],['shirt','office'],['mini','club'],
+  ['boho','garden'],['slip','club'],['sheath','office'],['sequin','disco'],
+  ['cocktail','carpet'],['gown','carpet'],['ballgown','carpet'],['bridal','chapel']];
 document.body.innerHTML = SHAPES.map(([shape,theme])=>`
  <figure><div class="stage" style="background:${sceneFor(themeById(theme||'studio'))}">
    <img src="/assets/img/model/${M}-long.webp?v=${v}">

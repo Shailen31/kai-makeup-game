@@ -14,17 +14,25 @@ import { hexToHsl, clamp, round } from './util.js';
 
 /** the colour each shape was generated in — see PROMPTS in dev/comfy/run.py */
 export const GARMENT_BASE = {
-  gown: '#c0163c',
-  bridal: '#fbf6ef',
-  cocktail: '#0f7a52',
-  suit: '#33333c',
-  sundress: '#ffc9d8',
+  /* Each shape is generated in a SATURATED colour on purpose. Draining colour out for a
+     charcoal or ivory colourway works fine, but hue-rotate cannot put chroma INTO a grey
+     photo — generating the neutral colourway first would strand every coloured variant on
+     the vector fallback. Bridal is the one exception: it has to be white. */
+  tennis: '#ff6f7d',
+  tshirt: '#2ea8ff',
+  skater: '#ff6f7d',
+  sundress: '#ff6f7d',
+  kaftan: '#2ec5c0',
+  shirt: '#1f3f9c',
   mini: '#ff2e9a',
   boho: '#ffc341',
-  jumpsuit: '#c69a6b',
-  street: '#33333c',
-  sporty: '#2ea8ff',
-  swimsuit: '#ff6f7d',
+  slip: '#c0163c',
+  sheath: '#5b1230',
+  sequin: '#e8b13a',
+  cocktail: '#0f7a52',
+  gown: '#c0163c',
+  ballgown: '#1f3f9c',
+  bridal: '#fbf6ef',
 };
 
 export const photoSrc = (shape) => `assets/img/garments/${shape}.webp`;

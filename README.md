@@ -33,7 +33,8 @@ assets/js/
   doll.js               layers worn items into one SVG; tray thumbnails
   scoring.js            the rating system
   game.js               state, screens, input wiring
-assets/img/garments/    11 baked outfit photos, ~350KB total
+assets/img/garments/    15 baked dress photos
+assets/img/model/       cartoon model per hairstyle + makeup masks
 dev/comfy/              asset generation pipeline (build-time only)
 ```
 
@@ -52,6 +53,15 @@ it will line up with every hairstyle, shoe and accessory.
 `shape` points at an SVG function in `parts.js`, `ways` are colourways. Each
 `shape x colourway` becomes one item, so a handful of shapes yields a large
 wardrobe cheaply. Makeup adds `intensity` (0 bare .. 5 full drama).
+
+## Outfits are all dresses
+
+All fifteen outfit shapes are dresses, from a pleated tennis dress up to a layered ball
+gown. Trousers and two-piece sets were dropped: they came back from the generator as
+flat-lays whose pieces had to be rescaled apart, and the gap between legs kept surviving
+background removal as a white stripe down the middle. The shapes are parametric — a bodice
+over a skirt flaring to a given hem — so a new style is a few numbers in `parts.js` rather
+than a hand-drawn path.
 
 ## Photographic garments
 
@@ -98,6 +108,9 @@ Tuning lives in two places: `PILLAR_W` / `SLOT_WEIGHT` in `scoring.js`, and the
 per-brief `weights` / `formality` / `makeup` / `palette` in `themes.js`.
 
 ## Save data
+
+**Free Styling** unlocks the entire wardrobe and charges nothing, so every item can be
+tried without playing contests for coins. Contest rounds still cost coins and still lock.
 
 One `localStorage` key, `kairo.makeup.save.v1`: coins, rounds played, best score,
 owned item ids, current look, skin tone. Items dropped from the catalogue are

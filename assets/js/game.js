@@ -31,9 +31,12 @@ for (const slot of Object.keys(SLOTS)) {
 const persist = () => save(S);
 const skin = () => SKINS[S.skin % SKINS.length];
 const level = () => 1 + Math.floor(S.rounds / 3);
-const owns = (id) => S.owned.includes(id);
-
 let ui = { cat: 'dress', slot: 'dress', pendingBuy: null, practice: false, lastScore: null };
+
+/* Free Styling is a sandbox: everything is unlocked there and nothing is charged,
+   so the whole wardrobe can be tried without grinding contests for coins. */
+const owns = (id) => ui.practice || S.owned.includes(id);
+
 
 /* ---------------------------------------------- screens */
 function show(id) {
@@ -303,6 +306,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 const entry = (location.hash || '').slice(1);
 if (entry === 'studio') { nextTheme(); show('studio'); }
 else if (entry === 'brief') { nextTheme(); paintTheme(); show('theme'); }
+else if (entry === 'free') { ui.practice = true; nextTheme(); show('studio'); }
 else if (entry === 'result') { ui.practice = true; nextTheme(); randomLook(); judge(); }
 else show('home');
 

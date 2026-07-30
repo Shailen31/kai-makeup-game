@@ -51,47 +51,67 @@ const W = {
   ],
 };
 
-/* ---------- outfits ---------- */
+/* ---------- outfits: all dresses ----------
+   Trousers and two-piece sets are gone. They generated as flat-lays that had to
+   be rescaled apart, and the gap between legs kept surviving background removal
+   as a white stripe. Fifteen dress styles give more variety than the old mix did
+   and every brief still has several honest answers. */
 const OUTFITS = [
-  { shape: 'swimsuit', name: 'Beach Set', formality: 1, free: 1,
-    styles: { beach: 1, sporty: .4, casual: .3, formal: -1, bridal: -1 },
-    ways: [...W.brights, ...W.neons, W.jewels[1]] },
+  { shape: 'tennis', name: 'Tennis Dress', formality: 1, free: 1,
+    styles: { sporty: 1, cute: .5, casual: .5, formal: -.8, bridal: -1 },
+    ways: [...W.brights, ...W.neons] },
 
-  { shape: 'sporty', name: 'Track Set', formality: 1, free: 1,
-    styles: { sporty: 1, casual: .6, edgy: .2, formal: -1, glam: -.6 },
-    ways: [...W.neons, W.neutrals[0]] },
+  { shape: 'tshirt', name: 'T-Shirt Dress', formality: 1, free: 1,
+    styles: { casual: .9, edgy: .5, sporty: .4, minimal: .3, formal: -.8, bridal: -1 },
+    ways: [...W.neutrals, ...W.darks, W.neons[1]] },
 
-  { shape: 'street', name: 'Hoodie & Skirt', formality: 2, free: 1,
-    styles: { edgy: .9, casual: .8, sporty: .4, retro: .2, formal: -.8, bridal: -1 },
-    ways: [...W.neutrals, W.neons[1], W.darks[0]] },
-
-  { shape: 'sundress', name: 'Sundress', formality: 2, free: 1,
-    styles: { casual: .8, cute: .7, beach: .6, boho: .5, formal: -.5 },
+  { shape: 'skater', name: 'Skater Dress', formality: 2, free: 1,
+    styles: { cute: .9, casual: .6, retro: .4, sporty: .3, formal: -.4 },
     ways: [...W.pastels, ...W.brights] },
 
+  { shape: 'sundress', name: 'Sundress', formality: 2, free: 1,
+    styles: { beach: .8, casual: .8, cute: .6, boho: .4, formal: -.5 },
+    ways: [...W.pastels, ...W.brights] },
+
+  { shape: 'kaftan', name: 'Beach Kaftan', formality: 2, free: 0,
+    styles: { beach: 1, boho: .7, casual: .5, formal: -.6, sporty: -.4 },
+    ways: [...W.brights, ...W.pastels] },
+
+  { shape: 'shirt', name: 'Shirt Dress', formality: 3, free: 0,
+    styles: { minimal: .8, casual: .6, formal: .4, edgy: .2 },
+    ways: [...W.neutrals, ...W.darks] },
+
   { shape: 'mini', name: 'Mini Dress', formality: 3, free: 0,
-    styles: { edgy: .6, glam: .5, retro: .4, cute: .3, formal: -.3, bridal: -.8 },
+    styles: { edgy: .8, glam: .5, retro: .3, formal: -.3, bridal: -.9 },
     ways: [...W.neons, ...W.jewels, W.darks[0]] },
 
   { shape: 'boho', name: 'Tiered Maxi', formality: 3, free: 0,
     styles: { boho: 1, casual: .5, cute: .4, formal: -.4, sporty: -.5 },
     ways: [...W.pastels, W.brights[1], W.neutrals[1]] },
 
-  { shape: 'jumpsuit', name: 'Jumpsuit', formality: 3, free: 0,
-    styles: { minimal: .7, edgy: .5, casual: .4, formal: .3, retro: .3 },
-    ways: [...W.neutrals, ...W.jewels] },
+  { shape: 'slip', name: 'Slip Dress', formality: 4, free: 0,
+    styles: { minimal: .8, glam: .6, edgy: .4, retro: .2, sporty: -.7 },
+    ways: [...W.jewels, ...W.metals, W.darks[0]] },
+
+  { shape: 'sheath', name: 'Sheath Dress', formality: 4, free: 0,
+    styles: { formal: 1, minimal: .9, glam: .3, casual: -.3, beach: -.8 },
+    ways: [...W.neutrals, ...W.darks] },
+
+  { shape: 'sequin', name: 'Sequin Dress', formality: 4, free: 0,
+    styles: { retro: 1, glam: .8, edgy: .4, minimal: -.4, bridal: -.6 },
+    ways: [...W.metals, ...W.neons] },
 
   { shape: 'cocktail', name: 'Cocktail Dress', formality: 4, free: 0,
     styles: { glam: .8, formal: .6, retro: .3, casual: -.4, sporty: -.9 },
     ways: [...W.jewels, ...W.darks, W.metals[0]] },
 
-  { shape: 'suit', name: 'Tailored Suit', formality: 4, free: 0,
-    styles: { formal: 1, minimal: .8, edgy: .2, casual: -.4, beach: -.9 },
-    ways: [...W.neutrals, ...W.darks] },
-
   { shape: 'gown', name: 'Evening Gown', formality: 5, free: 0,
     styles: { glam: 1, formal: 1, bridal: .3, casual: -.9, sporty: -1 },
     ways: [...W.jewels, ...W.darks, ...W.metals] },
+
+  { shape: 'ballgown', name: 'Ball Gown', formality: 5, free: 0,
+    styles: { glam: 1, formal: .9, cute: .4, retro: .3, casual: -1, sporty: -1 },
+    ways: [...W.pastels, ...W.jewels] },
 
   { shape: 'bridal', name: 'Bridal Gown', formality: 5, free: 0,
     styles: { bridal: 1, formal: .7, glam: .5, minimal: .2, edgy: -.9, sporty: -1 },
@@ -272,12 +292,12 @@ export const CATS = [
 /** everything free is owned from the start */
 export const starterOwned = () => ITEMS.filter((i) => i.cost === 0).map((i) => i.id);
 
-/** the reference games open on a plain swimsuit look — so does this one */
+/** open on a simple summer look */
 export function starterLook() {
   const pick = (slot, shape) => ITEMS.find((i) => i.slot === slot && i.shape === shape && i.cost === 0)?.id ?? null;
   return {
     hair: pick('hair', 'long'),
-    dress: pick('dress', 'swimsuit'),
+    dress: pick('dress', 'sundress'),
     shoes: pick('shoes', 'flats'),
     lips: pick('lips', 'natural'),
     eyes: null, blush: null, acc: [],
