@@ -51,6 +51,53 @@ export function photoFilter(shape, hex) {
   return filterFor(base, hex);
 }
 
+/**
+ * True when an asset's base colour has too little usable chroma for hue-rotate.
+ *
+ * HSL saturation is the wrong measure at the extremes: #f4ece0 reports s=0.48 despite
+ * being near-white and #161528 reports s=0.31 despite being effectively black, because
+ * saturation is relative to lightness. Absolute chroma catches both, and very dark or
+ * very light bases go the same way — there is nothing there to rotate.
+ */
+export function needsDuotone(baseHex) {
+  const { l } = hexToHsl(baseHex);
+  const h = baseHex.replace('#', '');
+  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
+  const ch = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  const chroma = Math.max(...ch) - Math.min(...ch);
+  return chroma < 0.25 || l < 0.22 || l > 0.85;
+}
+
+/**
+ * SVG duotone filter: flatten the asset to luminance, then map that ramp onto `hex`.
+ *
+ * hue-rotate cannot put chroma into a near-grey image, which left black sunglasses and
+ * white gloves rendering identically in every colourway. Remapping the luminance ramp
+ * works from either end — a black lens becomes a dark tinted lens, a white glove becomes
+ * a pale tinted glove — and keeps the cel shading, because shading IS the ramp.
+ *
+ * The low end is lifted off zero and the high end pushed past the raw value, or a very
+ * dark asset stays black no matter what colour is asked for.
+ */
+export function duotoneFilter(id, hex) {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
+  const ch = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  /* The ramp has to scale with how light the TARGET is. A fixed lift pushed pale targets
+     past 1.0, so blush, mint and lilac ballet flats all clipped to the same white. Light
+     targets therefore get a gentler top end, which keeps their chroma, while dark targets
+     keep the lift that stops them staying black. */
+  const L = (Math.max(...ch) + Math.min(...ch)) / 2;
+  const ramp = (c) => `${round(c * (0.10 + 0.20 * L), 3)} `
+    + `${round(clamp(c * (1.25 - 0.40 * L) + 0.10 * (1 - L)), 3)}`;
+  return `<filter id="${id}" color-interpolation-filters="sRGB">`
+    + `<feColorMatrix type="saturate" values="0"/><feComponentTransfer>`
+    + `<feFuncR type="table" tableValues="${ramp(ch[0])}"/>`
+    + `<feFuncG type="table" tableValues="${ramp(ch[1])}"/>`
+    + `<feFuncB type="table" tableValues="${ramp(ch[2])}"/>`
+    + `</feComponentTransfer></filter>`;
+}
+
 /** the recolour itself, reusable for any baked asset that has a known base colour */
 export function filterFor(base, hex) {
   const b = hexToHsl(base);

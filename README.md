@@ -100,6 +100,14 @@ lighten, so a pale target like platinum also gets a `screen` pass scaled to how 
 lighter it is than the base hair. Eyes and brows are excluded from the mask, or they would
 turn pink along with the hair.
 
+Recolouring picks one of two routes per asset. Where the base has usable chroma,
+`hue-rotate` shifts it. Where it does not — black sunglasses, a white glove, pale ballet
+flats — an SVG duotone filter flattens the asset to luminance and maps that ramp onto the
+target colour, which works from either end and keeps the cel shading, because the shading
+*is* the ramp. HSL saturation cannot be used to choose between them: `#f4ece0` reports
+s=0.48 despite being near-white, since saturation is relative to lightness. Absolute
+chroma plus lightness extremes is the test.
+
 Nothing in the game is drawn from vector art any more.
 
 ## The rating system

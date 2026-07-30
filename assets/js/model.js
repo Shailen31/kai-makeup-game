@@ -13,7 +13,9 @@
 =========================================================== */
 import { itemById, SLOTS } from './catalog.js';
 import { clamp, round, hexToHsl } from './util.js';
-import { filterFor } from './garments.js';
+import { filterFor, needsDuotone, duotoneFilter } from './garments.js';
+
+let seq = 0;
 
 export const MODEL = 'a';
 const IMG = (name) => `assets/img/model/${name}.webp`;
@@ -52,13 +54,24 @@ const ACC_BASE = {
 export const hasAccPhoto = (item) => !!(item && ACC_PLACE[item.shape]);
 export const accBox = (shape) => ACC_PLACE[shape];
 
+/** place a baked cut-out, recoloured however its base colour allows */
+function tinted(href, box, baseHex, hex) {
+  const attrs = `x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"`
+    + ' preserveAspectRatio="xMidYMid meet"';
+  if (needsDuotone(baseHex)) {
+    const id = `dt-${++seq}`;
+    return `<defs>${duotoneFilter(id, hex)}</defs>`
+      + `<image href="${href}" ${attrs} filter="url(#${id})"/>`;
+  }
+  const f = filterFor(baseHex, hex);
+  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
+  return `<image href="${href}" ${attrs}${style}/>`;
+}
+
 export function accImage(item) {
   const p = ACC_PLACE[item.shape];
   if (!p) return '';
-  const f = filterFor(ACC_BASE[item.shape], item.colour);
-  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
-  return `<image href="assets/img/acc/${item.shape}.webp" x="${p.x}" y="${p.y}"`
-    + ` width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMid meet"${style}/>`;
+  return tinted(`assets/img/acc/${item.shape}.webp`, p, ACC_BASE[item.shape], item.colour);
 }
 /* Shoes are baked pairs now, not vector. Each asset is one connected piece, so placement
    is a single rule: 60 units wide centred on the model's feet (measured at rig x125..177)
@@ -78,11 +91,8 @@ const SHOE_BASE = {
   boots: '#161528', platform: '#e8b13a', sneakers: '#33333c',
 };
 export function shoeImage(item) {
-  const b = shoeBox(item.shape);
-  const f = filterFor(SHOE_BASE[item.shape], item.colour);
-  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
-  return `<image href="assets/img/shoes/${item.shape}.webp" x="${b.x}" y="${b.y}"`
-    + ` width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid meet"${style}/>`;
+  return tinted(`assets/img/shoes/${item.shape}.webp`, shoeBox(item.shape),
+                SHOE_BASE[item.shape], item.colour);
 }
 
 /* Hair colour. The catalogue has 7 colours per style; generating 7 models per style would
@@ -144,8 +154,6 @@ function makeupTints(outfit, uid) {
       + ` style="mix-blend-mode:multiply"/>`;
   }).join('');
 }
-
-let seq = 0;
 
 /**
  * Full model render. `vector` supplies the still-vector layers so this module
