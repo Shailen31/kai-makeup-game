@@ -277,6 +277,53 @@ MODEL_NEG = ("cropped head, cropped feet, out of frame, sitting, turned away, ba
              "watermark, room, furniture, floor, wall, harsh shadow, lingerie, revealing")
 
 
+# The model's hair is baked into the photo, so the hair slot needs one model image per
+# style. Editing only the hair keeps the face — and therefore the makeup masks — shared
+# across all of them. Style names match the catalogue shapes in catalog.js.
+HAIR_SUFFIX = (" Change only her hair. Her face, expression, eyes, skin tone, body, pose, "
+               "clothing and the plain flat white background all stay exactly the same, and she "
+               "still faces the camera with her whole body in frame from head to feet.")
+HAIR_PROMPTS = {
+    'long': "Give her long straight dark brown hair falling behind her shoulders, parted in the "
+            "middle." + HAIR_SUFFIX,
+    'pony': "Change her hair into a high ponytail: pulled back tightly and smoothly from her "
+            "face, gathered at the crown, with the tail hanging behind her. No loose hair over "
+            "her shoulders or chest." + HAIR_SUFFIX,
+    'bob': "Change her hair into a sleek chin-length bob with a blunt straight edge, tucked "
+           "behind her ears. Nothing falls below her jaw." + HAIR_SUFFIX,
+    'curls': "Change her hair into voluminous springy curls, shoulder length and full at the "
+             "sides." + HAIR_SUFFIX,
+    'bun': "Change her hair into a neat high bun on top of her head, scraped back smoothly with "
+           "no loose strands and nothing hanging past her neck." + HAIR_SUFFIX,
+    # Braids down the front get hidden by the garment layer, which draws over the model.
+    # Everything must stay behind the shoulder line for the same reason.
+    'braids': "Change her hair into two long dark braids with a centre parting, both hanging "
+              "down her back behind her shoulders. Nothing crosses her chest." + HAIR_SUFFIX,
+    'pixie': "Change her hair into a very short dark pixie crop, cropped close at the sides and "
+             "nape with a short textured fringe. Nothing reaches her shoulders." + HAIR_SUFFIX,
+}
+
+
+def run_hair(c, variant, style):
+    src = OUT / f'model_{variant}_raw.png'
+    graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
+    graph.pop('_comment', None)
+    graph[N_IMAGE]['inputs']['image'] = c.upload(src)
+    graph[N_POS]['inputs']['prompt'] = HAIR_PROMPTS[style]
+    graph[N_NEG]['inputs']['prompt'] = (
+        "different face, different person, changed expression, changed body, cropped head, "
+        "cropped feet, hat, headband, room, furniture, text, watermark")
+    graph[N_SAMPLER]['inputs']['seed'] = 8100 + list(HAIR_PROMPTS).index(style)
+    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/hair_{style}'
+
+    print(f'hair {style}: queueing')
+    imgs = c.wait(c.queue(graph))
+    dst = OUT / f'hair_{variant}_{style}_raw.png'
+    dst.write_bytes(c.fetch(imgs[0]))
+    print(f'hair {style}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
+    return dst
+
+
 def run_model(c, variant):
     graph = json.loads(MODEL_WORKFLOW.read_text(encoding='utf-8'))
     graph.pop('_comment', None)
@@ -308,6 +355,12 @@ if __name__ == '__main__':
         check(c)
         for v in (args[1:] or list(MODEL_VARIANTS)):
             run_model(c, v)
+    elif args[0] == 'hair':
+        check(c)
+        import bake
+        for style in (args[1:] or list(HAIR_PROMPTS)):
+            raw = run_hair(c, 'a', style)
+            bake.bake_model(f'a-{style}', src=raw)
     else:
         shapes = list(PROMPTS) if args == ['all'] else args
         check(c)

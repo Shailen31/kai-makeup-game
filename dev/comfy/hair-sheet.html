@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>hair variants</title>
+<style>
+ body{margin:0;background:#0f0a14;color:#f4ecff;font:11px Verdana,sans-serif;
+      display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:8px}
+ figure{margin:0;text-align:center}
+ svg{width:100%;border-radius:10px;display:block;background:linear-gradient(180deg,#3b2246,#6b3a63 60%,#231428)}
+ figcaption{padding:3px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+const V=Date.now(), M='a';
+const IMG=(p)=>`/assets/img/model/${p}.webp?v=${V}`;
+const STYLES=['long','pony','bob','curls','bun','braids','pixie'];
+const MAKEUP=[['#c1102b',0.85],['#7a49c9',0.5],['#c33a68',0.4]];   // lips, eyes, blush
+const tint=(n,s,i)=>`<rect x="0" y="0" width="300" height="620" fill="${s[0]}" opacity="${s[1]}"
+   mask="url(#m-${n}-${i})" style="mix-blend-mode:multiply"/>`;
+const GARMENT=new URLSearchParams(location.search).get('g');
+document.body.innerHTML = STYLES.map((st,i)=>`
+ <figure><svg viewBox="${GARMENT?'0 0 300 620':'96 10 108 132'}" xmlns="http://www.w3.org/2000/svg">
+   <defs>${['lips','eyes','blush'].map(n=>`<mask id="m-${n}-${i}" maskUnits="userSpaceOnUse"
+     x="0" y="0" width="300" height="620"><image href="${IMG(M+'-mask-'+n)}" x="0" y="0"
+     width="300" height="620" preserveAspectRatio="xMidYMid meet"/></mask>`).join('')}</defs>
+   <image href="${IMG(M+'-'+st)}" x="0" y="0" width="300" height="620" preserveAspectRatio="xMidYMid meet"/>
+   ${tint('eyes',MAKEUP[1],i)}${tint('blush',MAKEUP[2],i)}${tint('lips',MAKEUP[0],i)}
+   ${GARMENT?`<image href="/assets/img/garments/${GARMENT}.webp?v=${V}" x="0" y="0" width="300"
+      height="620" preserveAspectRatio="xMidYMid meet"/>`:''}
+ </svg><figcaption>${st}</figcaption></figure>`).join('');
+</script></body></html>

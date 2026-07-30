@@ -273,6 +273,54 @@ def place_on_canvas(im, box, scale, paste):
     return out
 
 
+def bake_hair_set(styles, variant='a', ref='pony'):
+    """Bake the hairstyle variants through ONE shared transform.
+
+    Fitting each variant on its own landmarks gave scale factors from 0.806 to 0.920 and
+    head positions 143px apart, because hair changes the silhouette that the landmark
+    detector reads — big curls widen the head, a bun raises it. That would move the face
+    per hairstyle and break the makeup masks, which are pinned to one geometry.
+
+    All the variants are edits of one photo and come back in the same 720x1456 frame with
+    the body within a pixel or two, so the fit is measured once on the reference style
+    (pulled-back hair, cleanest landmarks) and applied verbatim to all of them.
+    """
+    ref_img = Image.open(ROOT / f'dev/comfy/out/hair_{variant}_{ref}_raw.png').convert('RGB')
+    ref_alpha, _ = model_alpha(ref_img)
+    lm = model_landmarks(ref_alpha)
+    scale = (to_canvas(560) - to_canvas(148)) / max(1, lm['bottom'] - lm['shoulder'])
+    paste_y = round(to_canvas(148) - lm['shoulder'] * scale)
+    print(f"  shared fit from '{ref}': shoulder y{lm['shoulder']} feet y{lm['bottom']} "
+          f"scale x{scale:.3f} paste y{paste_y}")
+
+    for style in styles:
+        raw = ROOT / f'dev/comfy/out/hair_{variant}_{style}_raw.png'
+        img = Image.open(raw).convert('RGB')
+        alpha, _ = model_alpha(img)
+        rgba = img.convert('RGBA')
+        rgba.putalpha(alpha)
+
+        big = rgba.resize((round(rgba.width * scale), round(rgba.height * scale)), Image.LANCZOS)
+        canvas = Image.new('RGBA', CANVAS, (0, 0, 0, 0))
+        canvas.paste(big, (CANVAS[0] // 2 - big.width // 2, paste_y))
+
+        out = ROOT / f'assets/img/model/{variant}-{style}.webp'
+        out.parent.mkdir(parents=True, exist_ok=True)
+        canvas.save(out, 'WEBP', quality=90, method=6)
+
+        # report where the FACE landed, which is what the makeup masks depend on
+        arr = np.asarray(canvas).astype(float)
+        rgb, al = arr[..., :3], arr[..., 3]
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        lumv = rgb.mean(2)
+        skin = (al > 128) & (r > g + 6) & (g > b) & (lumv > 78) & (lumv < 246)
+        hl = model_landmarks(Image.fromarray(al.astype(np.uint8), 'L'))
+        hs = skin[hl['top']:hl['neck']]
+        ys2, xs2 = np.where(hs)
+        fb = (int(np.percentile(xs2, 2)), int(np.percentile(xs2, 98))) if len(xs2) else (0, 0)
+        print(f'  {style:7} face x{fb[0]}-{fb[1]} | {out.stat().st_size // 1024}KB')
+
+
 def bake_model(variant, src=None, out=None):
     """Bake a generated base model into the same 720x1456 rig canvas as the garments.
 

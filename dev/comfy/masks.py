@@ -123,7 +123,7 @@ def extract(variant, painted, box, big_size):
     return made
 
 
-def auto_masks(variant):
+def auto_masks(variant, src_variant=None):
     """Measure features on the BAKED canvas, so masks need no transform at all.
 
     Two bugs killed the first attempt. Searching for "darkest pixels" found her hair,
@@ -132,7 +132,7 @@ def auto_masks(variant):
     chain through every mask. Detecting skin first fixes the former; working on the
     already-baked canvas removes the latter.
     """
-    src = ROOT / f'assets/img/model/{variant}.webp'
+    src = ROOT / f'assets/img/model/{src_variant or variant}.webp'
     im = Image.open(src).convert('RGBA')
     a = np.asarray(im).astype(float)
     rgb, al = a[..., :3], a[..., 3]
@@ -178,7 +178,7 @@ def auto_masks(variant):
     # the mid-line, about a fifth of the face's width either side of centre. Verify with
     # out/mask-debug-<variant>.png and nudge these five numbers if a new model needs it.
     EYE_Y, EYE_DX, EYE_W, EYE_H = 0.41, 0.19, 0.26, 0.115
-    LIP_Y, LIP_W, LIP_H = 0.70, 0.32, 0.13
+    LIP_Y, LIP_W, LIP_H = 0.665, 0.30, 0.105
     cxm = (fx0 + fx1) / 2
     eyes = [dict(cx=cxm + s * EYE_DX * fw, cy=fy0 + EYE_Y * fh,
                  w=EYE_W * fw, h=EYE_H * fh) for s in (-1, 1)]
@@ -204,7 +204,7 @@ def auto_masks(variant):
     for e in eyes:
         outward = e['cx'] + (e['cx'] - lips['cx']) * 0.32
         cy = e['cy'] + (lips['cy'] - e['cy']) * 0.42
-        blush = np.maximum(blush, ellipse(outward, cy, e['w'] * 0.60, e['w'] * 0.40))
+        blush = np.maximum(blush, ellipse(outward, cy, e['w'] * 0.52, e['w'] * 0.34))
     shapes['blush'] = blush
 
     shapes['lips'] = ellipse(lips['cx'], lips['cy'], lips['w'] * 0.52, lips['h'] * 0.60)
@@ -223,7 +223,7 @@ def auto_masks(variant):
             print(f'  {name}: face gate emptied the mask, using it ungated')
             gated = m
         img_m = Image.fromarray((np.clip(gated, 0, 1) * 255).astype(np.uint8), 'L')
-        img_m = img_m.filter(ImageFilter.GaussianBlur(fw * 0.02))
+        img_m = img_m.filter(ImageFilter.GaussianBlur(fw * 0.016))
         out = ROOT / f'assets/img/model/{variant}-mask-{name}.webp'
         img_m.save(out, 'WEBP', quality=82, method=6)
         cov = np.asarray(img_m).astype(int) > 20
@@ -346,5 +346,8 @@ if __name__ == '__main__':
         painted, box, size = paint_face(c, variant)
         extract(variant, painted, box, size)
     else:
-        print(f'measuring features on model {variant}')
-        auto_masks(variant)
+        src = None
+        if '--from' in args:
+            src = args[args.index('--from') + 1]
+        print(f'measuring features on {src or variant}, writing masks for {variant}')
+        auto_masks(variant, src)
