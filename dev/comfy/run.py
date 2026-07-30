@@ -56,7 +56,14 @@ class Comfy:
             req.add_header(k, v)
         return urllib.request.urlopen(req, timeout=180)
 
-    def request(self, path, data=None, headers=None, raw=False):
+    def request(self, path, data=None, headers=None, raw=False, attempt=0):
+        # Never probe the auth scheme with a body-carrying request: the wrong header gets
+        # redirected to Okta, and a large multipart POST following that redirect dies with
+        # "EOF occurred in violation of protocol" rather than a clean 401. Settle the
+        # scheme on a cheap GET first.
+        if self.scheme is None and data is not None:
+            self.request('/system_stats')
+
         schemes = [self.scheme] if self.scheme else ['bearer', 'x-api-key', 'none']
         last = None
         for s in schemes:
@@ -81,7 +88,13 @@ class Comfy:
                 if e.code not in (401, 403):
                     raise SystemExit(f'{last}: {e.read()[:300].decode(errors="replace")}')
             except urllib.error.URLError as e:
-                raise SystemExit(f'cannot reach {self.url}: {e.reason}')
+                # the proxy occasionally drops TLS mid-upload; retry a couple of times
+                # before giving up rather than losing a whole batch to one hiccup
+                last = f'cannot reach {self.url}: {e.reason}'
+                if attempt < 2:
+                    time.sleep(2 + attempt * 3)
+                    return self.request(path, data, headers, raw, attempt + 1)
+                raise SystemExit(last)
         raise SystemExit(f'{last} — no accepted auth header (tried Bearer, X-API-KEY, none)')
 
     def upload(self, path: Path):

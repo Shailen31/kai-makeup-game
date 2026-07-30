@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>model + garment + makeup</title>
+<style>
+ body{margin:0;background:#0f0a14;color:#f4ecff;font:11px Verdana,sans-serif;
+      display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px}
+ figure{margin:0;text-align:center}
+ svg{width:100%;border-radius:10px;display:block}
+ figcaption{padding:4px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+import { sceneFor } from '../../assets/js/doll.js';
+import { themeById } from '../../assets/js/themes.js';
+const V=Date.now(), M='a';
+const IMG=(p)=>`/assets/img/model/${p}.webp?v=${V}`;
+const LOOKS=[
+ ['gown','carpet',   ['#c1102b',0.9], ['#7a49c9',0.5], ['#c33a68',0.4]],
+ ['bridal','chapel', ['#c9736a',0.65],['#d8b3a4',0.4], ['#ff9d7a',0.3]],
+ ['cocktail','carpet',['#8e1b4a',0.85],['#1c8a5a',0.45],['#f0728f',0.4]],
+ ['mini','club',     ['#e5257f',0.95],['#1f8b8b',0.55],['#c33a68',0.45]],
+ ['sporty','sport',  ['#c9736a',0.5], null,            ['#ff9d7a',0.25]],
+];
+const tint=(n,s,i)=>!s?'':`<rect x="0" y="0" width="300" height="620" fill="${s[0]}"
+  opacity="${s[1]}" mask="url(#m-${n}-${i})" style="mix-blend-mode:multiply"/>`;
+document.body.innerHTML = LOOKS.map(([shape,theme,lips,eyes,blush],i)=>`
+ <figure><svg viewBox="0 0 300 620" xmlns="http://www.w3.org/2000/svg"
+    style="background:${sceneFor(themeById(theme))}">
+   <defs>${['lips','eyes','blush'].map(n=>`<mask id="m-${n}-${i}" maskUnits="userSpaceOnUse"
+     x="0" y="0" width="300" height="620"><image href="${IMG(M+'-mask-'+n)}" x="0" y="0"
+     width="300" height="620" preserveAspectRatio="xMidYMid meet"/></mask>`).join('')}</defs>
+   <image href="${IMG(M)}" x="0" y="0" width="300" height="620" preserveAspectRatio="xMidYMid meet"/>
+   ${tint('eyes',eyes,i)}${tint('blush',blush,i)}${tint('lips',lips,i)}
+   <image href="/assets/img/garments/${shape}.webp?v=${V}" x="0" y="0" width="300" height="620"
+     preserveAspectRatio="xMidYMid meet"/>
+ </svg><figcaption>${shape}</figcaption></figure>`).join('');
+</script></body></html>

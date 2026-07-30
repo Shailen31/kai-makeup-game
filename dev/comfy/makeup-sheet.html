@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>makeup masks</title>
+<style>
+ body{margin:0;background:#15101c;color:#f4ecff;font:11px Verdana,sans-serif;
+      display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:8px}
+ figure{margin:0;text-align:center}
+ svg{width:100%;background:#f6eee9;border-radius:8px;display:block}
+ figcaption{padding:4px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+const V=Date.now(), M='a';
+const IMG=(p)=>`/assets/img/model/${p}.webp?v=${V}`;
+// lips, eyes, blush: [colour, opacity]
+const LOOKS=[
+ ['bare',        null,             null,            null],
+ ['classic red', ['#c1102b',0.9],  ['#9a7b6b',0.45],['#ff9d7a',0.35]],
+ ['berry smoky', ['#8e1b4a',0.9],  ['#7a49c9',0.6], ['#c33a68',0.45]],
+ ['coral fresh', ['#ff6a52',0.75], ['#b5762f',0.35],['#ff9d7a',0.3]],
+ ['fuchsia bold',['#e5257f',0.95], ['#1f8b8b',0.55],['#f0728f',0.5]],
+ ['nude minimal',['#c9736a',0.6],  null,            ['#ff9d7a',0.2]],
+];
+const layer=(name,spec,i)=>!spec?'':`
+  <rect x="0" y="0" width="300" height="620" fill="${spec[0]}" opacity="${spec[1]}"
+        mask="url(#m-${name}-${i})" style="mix-blend-mode:multiply"/>`;
+document.body.innerHTML = LOOKS.map(([label,lips,eyes,blush],i)=>`
+ <figure><svg viewBox="96 24 108 132" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+     ${['lips','eyes','blush'].map(n=>`<mask id="m-${n}-${i}" maskUnits="userSpaceOnUse"
+        x="0" y="0" width="300" height="620"><image href="${IMG(M+'-mask-'+n)}" x="0" y="0"
+        width="300" height="620" preserveAspectRatio="xMidYMid meet"/></mask>`).join('')}
+   </defs>
+   <image href="${IMG(M)}" x="0" y="0" width="300" height="620" preserveAspectRatio="xMidYMid meet"/>
+   ${layer('eyes',eyes,i)}${layer('blush',blush,i)}${layer('lips',lips,i)}
+ </svg><figcaption>${label}</figcaption></figure>`).join('');
+</script></body></html>
