@@ -1,28 +1,27 @@
-/* ============ paper-doll compositor ============
-   Builds one SVG string from the worn item ids. Layer order matters:
-   hair-back → body → face → makeup → shoes → outfit → hair-over → hair-front → extras
-   Shoes sit under the outfit on purpose, so a floor-length gown hides boots
-   instead of letting them punch through the skirt.
+/* ============ doll compositor ============
+   Builds one SVG string from the worn item ids, using the generated cartoon
+   assets: a model image per hairstyle, makeup masks tinted per item, a baked
+   dress, and baked accessory cut-outs placed at measured coordinates.
+
+   The vector paper doll is gone. Its body, face, hair and makeup art were dead
+   once the model landed, and its clothing was worse than dead — a flat SVG dress
+   or a flat SVG necklace appearing beside generated ones reads as a bug. The
+   shape library in parts.js survives because it is the CONTROL INPUT for asset
+   generation (dev/comfy/ctl.html) and still supplies each item's thumbnail crop.
+
+   Shoes are the one vector layer left, mapped onto the model's feet in model.js.
 ================================================================= */
-import { body, face, SCENES } from './parts.js';
+import { SCENES } from './parts.js';
 import { itemById } from './catalog.js';
 import { hasPhoto, garmentImage } from './garments.js';
-import { renderModel, hairImage } from './model.js';
+import { renderModel, hairImage, accImage, hasAccPhoto, accBox } from './model.js';
 
-/* Cartoon model instead of the vector paper doll. Flip to false to get the
-   original SVG doll back — the vector art is all still here. */
-export const PHOTO_MODEL = true;
-
-const VIEW = '0 0 300 620';
-const PHOTO_THUMB_VIEW = '6 128 288 434';
+/* Dresses are remapped onto the model's body, so they sit lower and wider than the
+   rig box the old thumbnail crop assumed. */
+const PHOTO_THUMB_VIEW = '8 215 284 390';
 /* rig-space crops of the model: whole head, and just the made-up part of the face */
 const MODEL_HEAD_VIEW = '96 58 108 152';
 const MODEL_FACE_VIEW = '112 122 76 76';
-
-const headBlank = (skin) => `
-  <ellipse cx="109" cy="90" rx="7" ry="10" fill="${skin}"/>
-  <ellipse cx="191" cy="90" rx="7" ry="10" fill="${skin}"/>
-  <ellipse cx="150" cy="84" rx="40" ry="46" fill="${skin}"/>`;
 
 const legStub = (skin) => `
   <path d="M124 430 L118 548 h30 l6 -118z" fill="${skin}"/>
@@ -31,81 +30,43 @@ const legStub = (skin) => `
 const get = (id) => (id ? itemById(id) : null);
 const drawItem = (it) => (it ? it.art.draw(it.colour, it.colour2) : '');
 
-/* outfits prefer a baked photo when one exists for the shape, falling back to
-   the vector path when the colourway can't be reached by recolouring it */
-const drawOutfit = (it) => (!it ? '' : hasPhoto(it) ? garmentImage(it) : drawItem(it));
-
-/** full model. outfit = {hair,dress,shoes,lips,eyes,blush,acc:[]} */
+/** full look. outfit = {hair,dress,shoes,lips,eyes,blush,acc:[]} */
 export function renderDoll(outfit, skin, opts = {}) {
-  const hair = get(outfit.hair);
-  const accs = (outfit.acc || []).map(get).filter(Boolean);
-  const lips = get(outfit.lips);
-
-  /* The cartoon model supersedes the vector body, hair, face and makeup. Shoes and
-     accessories are still vector and get mapped onto the model by renderModel. */
-  if (PHOTO_MODEL) {
-    return renderModel(outfit, {
-      shoes: drawItem(get(outfit.shoes)),
-      dress: drawOutfit(get(outfit.dress)),
-      accItems: accs,
-    }, opts);
-  }
-
-  return `<svg viewBox="${VIEW}" xmlns="http://www.w3.org/2000/svg" ${opts.attrs || ''} aria-label="model">
-    ${hair ? hair.art.back(hair.colour) : ''}
-    ${body(skin)}
-    ${face()}
-    ${drawItem(get(outfit.blush))}
-    ${drawItem(get(outfit.eyes))}
-    ${lips ? lips.art.draw(lips.colour) : defaultLips()}
-    ${drawItem(get(outfit.shoes))}
-    ${drawOutfit(get(outfit.dress))}
-    ${hair && hair.art.over ? hair.art.over(hair.colour) : ''}
-    ${hair ? hair.art.front(hair.colour) : ''}
-    ${accs.map(drawItem).join('')}
-  </svg>`;
+  const dress = get(outfit.dress);
+  return renderModel(outfit, {
+    shoes: drawItem(get(outfit.shoes)),
+    dress: hasPhoto(dress) ? garmentImage(dress) : '',
+    accItems: (outfit.acc || []).map(get).filter(Boolean),
+  }, opts);
 }
 
-/* bare mouth so the face never looks unfinished before lipstick is picked */
-const defaultLips = () => `
-  <path d="M139 108 q11 -6 22 0 q-11 8 -22 0Z" fill="#c98a80"/>`;
-
-/** tray thumbnail — same art, tighter viewBox, plus just enough context to read */
+/** tray thumbnail — every category previews the asset the game actually shows */
 export function renderThumb(item, skin) {
-  /* In model mode the hair and makeup trays have to show the model, not the old
-     vector head, or the player is picking from art that no longer appears. */
-  if (PHOTO_MODEL && item.slot === 'hair') {
-    return `<svg viewBox="${MODEL_HEAD_VIEW}" xmlns="http://www.w3.org/2000/svg">`
-      + `<image href="${hairImage({ hair: item.id })}" x="0" y="0" width="300" height="620"`
-      + ` preserveAspectRatio="xMidYMid meet"/></svg>`;
-  }
-  if (PHOTO_MODEL && item.cat === 'makeup') {
-    return `<svg viewBox="${MODEL_FACE_VIEW}" xmlns="http://www.w3.org/2000/svg">`
-      + renderModel({ [item.slot]: item.id }, {}).replace(/^<svg[^>]*>|<\/svg>$/g, '')
-      + `</svg>`;
-  }
+  const svg = (view, inner) => `<svg viewBox="${view}" xmlns="http://www.w3.org/2000/svg"`
+    + ` preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
 
-  /* photographic outfits drape wider than the vector path they replaced, so the
-     path's tight thumbnail crop would clip the skirt — frame the whole rig box */
-  const v = hasPhoto(item) ? PHOTO_THUMB_VIEW : item.art.view;
-  let inner;
   if (item.slot === 'hair') {
-    inner = `${item.art.back(item.colour)}${headBlank(skin)}`
-      + `${item.art.over ? item.art.over(item.colour) : ''}${item.art.front(item.colour)}`;
-  } else if (item.cat === 'makeup') {
-    inner = `${headBlank(skin)}${face()}${item.slot === 'lips' ? '' : defaultLips()}${item.art.draw(item.colour)}`;
-  } else if (item.slot === 'shoes') {
-    inner = `${legStub(skin)}${item.art.draw(item.colour, item.colour2)}`;
-  } else if (item.slot === 'acc') {
-    inner = `${headBlank(skin)}${item.art.draw(item.colour, item.colour2)}`;
-  } else if (hasPhoto(item)) {
-    /* the photo spans the whole rig, so the tray's tighter viewBox crops
-       straight to the garment — no separate thumbnail asset needed */
-    inner = garmentImage(item);
-  } else {
-    inner = item.art.draw(item.colour, item.colour2);
+    return svg(MODEL_HEAD_VIEW, `<image href="${hairImage({ hair: item.id })}" x="0" y="0"`
+      + ` width="300" height="620" preserveAspectRatio="xMidYMid meet"/>`);
   }
-  return `<svg viewBox="${v}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
+  if (item.cat === 'makeup') {
+    /* the model's own face with just this item applied, so the swatch shows its real effect */
+    return svg(MODEL_FACE_VIEW,
+      renderModel({ [item.slot]: item.id }, {}).replace(/^<svg[^>]*>|<\/svg>$/g, ''));
+  }
+  if (item.slot === 'dress' && hasPhoto(item)) {
+    return svg(PHOTO_THUMB_VIEW, garmentImage(item));
+  }
+  if (item.slot === 'acc' && hasAccPhoto(item)) {
+    /* crop to the accessory's own placement box, with a little air around it */
+    const b = accBox(item.shape);
+    const pad = Math.max(b.w, b.h) * 0.18;
+    return svg(`${b.x - pad} ${b.y - pad} ${b.w + pad * 2} ${b.h + pad * 2}`, accImage(item));
+  }
+  if (item.slot === 'shoes') {
+    return svg(item.art.view, `${legStub(skin)}${drawItem(item)}`);
+  }
+  return svg(item.art.view, drawItem(item));
 }
 
 export const sceneFor = (theme) => SCENES[theme?.scene] || SCENES.studio;

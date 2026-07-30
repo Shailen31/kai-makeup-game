@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><base href="/">
+<title>tray previews</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+ body{background:#15101c;overflow:auto;display:block;padding:10px}
+ h3{color:#ff8fc0;font:bold 12px Verdana;margin:12px 0 4px;text-transform:uppercase;letter-spacing:1px}
+ .item-tray{height:auto;flex-wrap:wrap;overflow:visible}
+</style></head><body>
+<div id="out"></div>
+<script type="module">
+import { renderThumb } from '/assets/js/doll.js';
+import { itemsInSlot, SLOTS } from '/assets/js/catalog.js';
+const out=document.getElementById('out');
+for (const [slot,meta] of Object.entries(SLOTS)) {
+  const items=itemsInSlot(slot).slice(0,9);
+  out.insertAdjacentHTML('beforeend',
+   `<h3>${meta.icon} ${slot} — ${itemsInSlot(slot).length} items</h3>
+    <div class="item-tray">${items.map(it=>`
+      <button class="item">${renderThumb(it,'#f4d0b8')}
+        <span class="swatch" style="background:${it.colour}"></span>
+        <span class="item-name">${it.name.split(' · ')[1]||it.short}</span>
+      </button>`).join('')}</div>`);
+}
+</script></body></html>

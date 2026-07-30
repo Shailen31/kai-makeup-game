@@ -26,11 +26,13 @@ index.html              4 screens: home, brief, studio, result
 assets/css/style.css    mobile-first, safe-area aware, dark theme
 assets/js/
   util.js               dom helpers, HSL maths, localStorage save
-  parts.js              SVG shape library (the paper doll + every garment)
+  parts.js              SVG shape library — now the CONTROL INPUT for asset
+                        generation and each item's thumbnail crop, not game art
   catalog.js            shapes x colourways -> ~260 tagged items
   themes.js             9 contest briefs + the 3 judges
   garments.js           photographic outfit layers + per-colourway recolour
-  doll.js               layers worn items into one SVG; tray thumbnails
+  model.js              cartoon model, makeup tinting, accessory placement
+  doll.js               composes the look; tray thumbnails
   scoring.js            the rating system
   game.js               state, screens, input wiring
 assets/img/garments/    15 baked dress photos
@@ -39,9 +41,9 @@ assets/img/acc/         9 baked accessory cut-outs
 dev/comfy/              asset generation pipeline (build-time only)
 ```
 
-Everything is drawn from a fixed 300x620 SVG coordinate space. The landmarks are
-listed at the top of `parts.js` — a new garment only needs to respect those and
-it will line up with every hairstyle, shoe and accessory.
+Everything is placed in a fixed 300x620 coordinate space. The generated assets are
+baked into that space by `dev/comfy/bake.py`, so a new asset lines up with every
+hairstyle, shoe and accessory as long as it respects it.
 
 ## How an item is defined
 

@@ -29,6 +29,8 @@ for (const slot of Object.keys(SLOTS)) {
 }
 
 const persist = () => save(S);
+/* the model's skin comes from its own artwork now; this only tints the little leg
+   stub drawn behind the vector shoe thumbnails */
 const skin = () => SKINS[S.skin % SKINS.length];
 const level = () => 1 + Math.floor(S.rounds / 3);
 let ui = { cat: 'dress', slot: 'dress', pendingBuy: null, practice: false, lastScore: null };
@@ -265,7 +267,6 @@ $('#btn-studio-back').onclick = () => show('home');
 $('#btn-judge').onclick = judge;
 $('#btn-undress').onclick = () => { S.outfit = blankOutfit(); persist(); paintDoll(); paintTray(); paintDots(); paintHint(); };
 $('#btn-random').onclick = randomLook;
-$('#btn-skin').onclick = () => { S.skin = (S.skin + 1) % SKINS.length; persist(); paintDoll(); paintTray(); };
 $('#btn-retry').onclick = () => show('studio');
 $('#btn-home').onclick = () => show('home');
 $('#btn-next').onclick = () => {

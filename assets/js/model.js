@@ -7,10 +7,9 @@
    tinted in the browser: colour from the catalogue item, opacity from its
    intensity, so the whole makeup catalogue and the scoring system are unchanged.
 
-   The model has a much larger head than the vector rig, so accessories and
-   shoes — still vector — are wrapped in group transforms that map the rig's
-   head and feet onto the model's. Those two transforms are the approximate part
-   of this file; everything else lands exactly.
+   Accessories are baked cut-outs placed at boxes measured on the model. Shoes are
+   the last vector layer and are mapped onto the model's feet by a group transform,
+   which is the one approximate part of this file.
 =========================================================== */
 import { itemById, SLOTS } from './catalog.js';
 import { clamp, round } from './util.js';
@@ -51,6 +50,7 @@ const ACC_BASE = {
 };
 
 export const hasAccPhoto = (item) => !!(item && ACC_PLACE[item.shape]);
+export const accBox = (shape) => ACC_PLACE[shape];
 
 export function accImage(item) {
   const p = ACC_PLACE[item.shape];
@@ -120,5 +120,5 @@ export function renderModel(outfit, vector, opts = {}) {
   </svg>`;
 }
 
-/** slots whose art is still vector and therefore looks out of style */
-export const VECTOR_SLOTS = Object.keys(SLOTS).filter((s) => s === 'shoes' || s === 'acc');
+/** the only slot still drawn from vector art */
+export const VECTOR_SLOTS = Object.keys(SLOTS).filter((s) => s === 'shoes');
