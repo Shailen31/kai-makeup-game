@@ -82,6 +82,7 @@ body{
 .stat small{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
 .home-actions{width:100%;display:flex;flex-direction:column;gap:10px}
 .home-note{color:var(--muted);font-size:12px;margin:12px 0 0}
+.home-build{color:var(--line);font-size:10px;margin:3px 0 0;letter-spacing:.5px}
 
 /* ================= THEME INTRO ================= */
 #screen-theme{justify-content:center;padding:20px}

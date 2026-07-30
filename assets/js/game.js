@@ -6,6 +6,11 @@ import { renderDoll, renderThumb, sceneFor } from './doll.js';
 import { THEMES, themeById } from './themes.js';
 import { scoreOutfit, liveHint, LABELS, BAR_COLOUR } from './scoring.js';
 
+/* Bumped whenever assets or render code change, and shown on the home screen, so a
+   stale cached module can be spotted instead of mistaken for a fix that did not work. */
+export const BUILD = 'b8 · fit pass';
+console.log(`Kairo's Make up Extravaganza — build ${BUILD}`);
+
 /* ---------------------------------------------- state */
 const blankOutfit = () => ({ hair: null, dress: null, shoes: null, lips: null, eyes: null, blush: null, acc: [] });
 
@@ -65,6 +70,7 @@ function paintHome() {
   $('#home-owned').textContent = S.owned.length;
   $('#home-best').textContent = S.best ? `${S.best}/100` : '—';
   $('#home-rounds').textContent = S.rounds;
+  $('#home-build').textContent = BUILD;
 }
 
 /* ---------------------------------------------- theme intro */

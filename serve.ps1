@@ -20,4 +20,6 @@ if ($ip) { Write-Host "  your phone   : http://${ip}:$Port" -ForegroundColor Cya
 Write-Host "  Ctrl+C to stop"
 Write-Host ""
 
-python -m http.server $Port --directory $root --bind 0.0.0.0
+# dev/serve.py sends no-store on everything; plain http.server lets browsers
+# reuse stale ES modules across a reload, which looks like a fix not applying
+python "$root\dev\serve.py" --port $Port --dir "$root"

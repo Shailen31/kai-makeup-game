@@ -32,7 +32,11 @@ SHADOW_MARGIN = 60   # how far above the rig hem the shadow strip starts
 
 # Where the cartoon model's body actually is, in canvas pixels, measured with grid.py.
 # Garments are generated against the old vector rig, so they get remapped onto these.
-MODEL_CHEST, MODEL_ANKLE, MODEL_CX = 550, 1400, 358
+# Measured on the current model with grid.py. ANKLE was 1400 while her soles are at
+# canvas 1328 — the mapping was stretching every dress 72px past her feet, which is
+# why they hung low. CHEST is lifted slightly from 550 so a strapless neckline covers
+# the top edge of the base leotard instead of leaving it showing.
+MODEL_CHEST, MODEL_ANKLE, MODEL_CX = 532, 1290, 358
 RIG_CHEST, RIG_ANKLE = 332, 1300
 
 # cartoon-shader cleanup
@@ -446,6 +450,27 @@ def bake_acc(shape, src, out=None):
     gb = bbox(np.asarray(rgba)[..., 3].astype(int) > 8)
     rgba.crop(gb).save(out, 'WEBP', quality=90, method=6)
     print(f'  {shape}: cropped to {gb[2]-gb[0]}x{gb[3]-gb[1]} | {out.stat().st_size // 1024}KB')
+
+
+def split_pair(shape, gap_frac=0.45):
+    """Cut a paired accessory into left and right halves.
+
+    A single image holding both earrings forces one box to satisfy both their size and
+    their separation, and the separation wins: sizing them correctly pulled them off the
+    ears, and putting them on the ears made them huge. Split, and each side gets its own
+    small box.
+    """
+    src = ROOT / f'assets/img/acc/{shape}.webp'
+    im = Image.open(src).convert('RGBA')
+    al = np.asarray(im)[..., 3].astype(int) > 8
+    cols = al.sum(0)
+    mid = len(cols) // 2
+    for side, box in (('l', (0, 0, mid, im.height)), ('r', (mid, 0, im.width, im.height))):
+        half = im.crop(box)
+        hb = bbox(np.asarray(half)[..., 3].astype(int) > 8)
+        out = ROOT / f'assets/img/acc/{shape}_{side}.webp'
+        half.crop(hb).save(out, 'WEBP', quality=90, method=6)
+        print(f'  {shape}_{side}: {hb[2]-hb[0]}x{hb[3]-hb[1]} | {out.stat().st_size // 1024}KB')
 
 
 def bake_hair_set(styles, variant='a', ref='pony', src_tpl='hair_{v}_{s}_raw.png'):
