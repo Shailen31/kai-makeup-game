@@ -215,6 +215,69 @@ def bake(shape, src, mask_png=None, out=None):
     print(f'  holes filled {holes0} -> {int(hole.sum())} | coverage {cov*100:.1f}% | {kb}KB -> {out}')
 
 
+def bake_model(variant, src=None, out=None):
+    """Bake a generated base model into the same 720x1456 rig canvas as the garments.
+
+    The garments are already anchored to the rig's own landmarks, so the model has to
+    land on those landmarks too. A standing full-body figure on white makes that easy:
+    its silhouette bbox IS head-top to feet, so scaling that span onto the rig's
+    head-top and feet rows lines up the whole body without any pose estimation.
+    """
+    src = Path(src) if src else ROOT / f'dev/comfy/out/model_{variant}_raw.png'
+    out = Path(out) if out else ROOT / f'assets/img/model/{variant}.webp'
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src).convert('RGB')
+    a = np.asarray(img).astype(int)
+    lum = a.mean(2)
+    sat = np.where(a.max(2) > 0, (a.max(2) - a.min(2)) / np.maximum(a.max(2), 1), 0)
+    # studio white plus the soft grey falloff around it, border-connected only
+    passable = (a >= BG_THRESH).all(2) | ((lum >= 214) & (sat < 0.08))
+    bg = scanline_fill(passable)
+
+    alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8), 'L')
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    rgba = img.convert('RGBA')
+    rgba.putalpha(alpha)
+
+    al = np.asarray(alpha).astype(int) > 8
+    gb = bbox(al)
+
+    # Fitting head-top-to-feet leaves the clothes misaligned: the model's shoulders end up
+    # below the garments' own shoulder line, so a suit jacket floats under bare shoulders.
+    # The shoulders and ankles are what the clothes hang from, so fit on those two instead
+    # and let the head land where it lands.
+    widths = al.sum(1)
+    body = np.flatnonzero(widths)
+    top_y, bot_y = body[0], body[-1]
+    # The crown of the head is the narrowest row of all, so searching the head zone for a
+    # minimum finds the top of the skull, not the neck. Find the widest part of the head
+    # first, then look for the minimum BELOW that.
+    zone_end = top_y + int((bot_y - top_y) * 0.24)
+    head_w_y = top_y + int(np.argmax(widths[top_y:zone_end]))
+    neck_y = head_w_y + int(np.argmin(widths[head_w_y:zone_end]))
+    neck_w = max(1, widths[neck_y])
+    after = np.flatnonzero(widths[neck_y:] >= neck_w * 1.8)
+    shoulder_y = neck_y + (int(after[0]) if len(after) else 10)
+
+    CANVAS = (720, 1456)
+    to_canvas = lambda rig_y: (rig_y - 6.65) * (CANVAS[1] / 606.7)
+    rig_shoulder, rig_ankle = to_canvas(148), to_canvas(560)
+    scale = (rig_ankle - rig_shoulder) / max(1, bot_y - shoulder_y)
+
+    piece = rgba.crop((gb[0], top_y, gb[2], bot_y))
+    piece = piece.resize((max(1, round(piece.width * scale)), max(1, round(piece.height * scale))),
+                         Image.LANCZOS)
+    canvas = Image.new('RGBA', CANVAS, (0, 0, 0, 0))
+    canvas.paste(piece, (CANVAS[0] // 2 - piece.width // 2,
+                         round(rig_shoulder - (shoulder_y - top_y) * scale)))
+    canvas.save(out, 'WEBP', quality=90, method=6)
+
+    ok = bbox(np.asarray(canvas)[..., 3].astype(int) > 8)
+    print(f'  model {variant}: bg {bg.mean() * 100:.0f}% | neck y{neck_y} shoulder y{shoulder_y} '
+          f'| scaled x{scale:.3f} | canvas y{ok[1]}-{ok[3]} | {out.stat().st_size // 1024}KB')
+
+
 if __name__ == '__main__':
     if len(sys.argv) < 3:
         sys.exit('usage: python bake.py <shape> <generated.png> [--path]')

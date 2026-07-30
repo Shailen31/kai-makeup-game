@@ -168,13 +168,21 @@ PROMPTS = {
     'jumpsuit': "Turn the flat camel shape into a photorealistic camel coloured wide-leg "
                 "jumpsuit. Sleeveless fitted bodice, defined waist seam, long wide straight "
                 "trouser legs filling the full width of the shape. ",
-    'street': "Turn the flat charcoal shape into a photorealistic charcoal oversized hoodie worn "
-              "over a short black skirt. Chunky drawstring hood, ribbed cuffs and hem, "
-              "heavyweight brushed cotton jersey with relaxed folds, filling the full width of "
-              "the shape. ",
-    'sporty': "Turn the flat blue shape into a photorealistic bright blue athletic set. Fitted "
-              "crop sports top with flat seams above high-waisted full-length leggings, technical "
-              "stretch fabric with a matte finish, filling the full width of the shape. ",
+    # Two-piece outfits came back as flat-lays: pieces spread across the frame with a wide
+    # gap, so height-scaling shrank each piece and the leggings read as bike shorts. These
+    # two spell out that the pieces are arranged as worn and touching.
+    'street': "Turn the flat charcoal shape into a photorealistic charcoal grey oversized hoodie "
+              "above a short pleated black skirt, arranged exactly as they would sit on a body: "
+              "the hoodie occupies the top half with its hem at the hips, and the skirt is "
+              "clearly visible directly below it with no gap between the two pieces. Chunky "
+              "drawstring hood, ribbed cuffs, heavyweight brushed cotton jersey with relaxed "
+              "folds. The skirt hem reaches the bottom of the shape. ",
+    'sporty': "Turn the flat blue shape into a photorealistic bright blue athletic outfit "
+              "arranged exactly as it would sit on a body: a fitted crop sports top at the top of "
+              "the shape and high-waisted full-length leggings directly beneath it, the two "
+              "pieces touching at the waist with no gap between them. The leggings are long and "
+              "reach all the way to the bottom of the shape. Technical stretch fabric with a "
+              "matte finish. ",
     'swimsuit': "Turn the flat coral shape into a photorealistic coral two-piece swimsuit. "
                 "Bandeau top and high-waisted bottoms, smooth stretch swim fabric with a slight "
                 "sheen and clean elastic edges. ",
@@ -227,6 +235,55 @@ def run(c, shape):
     bake.bake_natural(shape, dst)
 
 
+MODEL_WORKFLOW = HERE / '01-backdrop.api.json'   # plain flux txt2img graph
+# node ids in that graph
+M_POS, M_NEG, M_LAT, M_SAMP, M_SAVE, M_GUID = '2', '3', '4', '5', '7', '8'
+
+# The doll is the weak link now: photoreal fabric sitting on a flat vector body with slab
+# legs and a cartoon face. These generate a photographic base model in the rig's pose so
+# the existing garment layers drop straight onto it. Rendered larger than the garment
+# canvas because at 720px wide the face only gets ~180px of height.
+MODEL_BASE = (
+    "Full body studio photograph of a cute young woman standing straight and facing the "
+    "camera directly, feet together, arms relaxed and held slightly away from her sides. "
+    "She wears a plain seamless nude coloured strapless bandeau top with absolutely no shoulder straps, and a matching modest "
+    "mid-thigh short, the kind a dance student wears under costumes. Nothing crosses her "
+    "shoulders or collarbones, which are bare. Friendly open expression "
+    "with a gentle closed-mouth smile, clear skin, barely-there natural makeup. Bare feet. "
+    "Isolated on a pure flat white background with no shadow on the background, even soft "
+    "studio lighting. Her entire body is visible from the top of her head down to her feet, "
+    "nothing cropped. Sharp focus on the face, fashion lookbook reference photograph. "
+)
+MODEL_VARIANTS = {
+    'a': MODEL_BASE + "Long straight dark brown hair falling behind her shoulders.",
+    'b': MODEL_BASE + "Long wavy auburn hair falling behind her shoulders, light freckles.",
+    'c': MODEL_BASE + "Sleek black shoulder-length bob, softly rounded youthful face.",
+}
+MODEL_NEG = ("cropped head, cropped feet, out of frame, sitting, turned away, back view, "
+             "three quarter view, multiple people, extra limbs, deformed hands, text, "
+             "watermark, room, furniture, floor, wall, harsh shadow, lingerie, revealing")
+
+
+def run_model(c, variant):
+    graph = json.loads(MODEL_WORKFLOW.read_text(encoding='utf-8'))
+    graph.pop('_comment', None)
+    graph[M_POS]['inputs']['prompt' if 'prompt' in graph[M_POS]['inputs'] else 'text'] = MODEL_VARIANTS[variant]
+    graph[M_NEG]['inputs']['prompt' if 'prompt' in graph[M_NEG]['inputs'] else 'text'] = MODEL_NEG
+    graph[M_LAT]['inputs'].update(width=832, height=1664)
+    graph[M_SAMP]['inputs']['seed'] = 7000 + ord(variant)
+    graph[M_SAMP]['inputs']['steps'] = 28
+    graph[M_GUID]['inputs']['guidance'] = 3.2
+    graph[M_SAVE]['inputs']['filename_prefix'] = f'kairo/model_{variant}'
+
+    print(f'model {variant}: queueing 832x1664')
+    imgs = c.wait(c.queue(graph))
+    OUT.mkdir(parents=True, exist_ok=True)
+    dst = OUT / f'model_{variant}_raw.png'
+    dst.write_bytes(c.fetch(imgs[0]))
+    print(f'model {variant}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
+    return dst
+
+
 if __name__ == '__main__':
     url, key = load_env()
     print(f'comfy at {urllib.parse.urlsplit(url).netloc}  (key {"set" if key else "absent"})')
@@ -234,6 +291,10 @@ if __name__ == '__main__':
     args = sys.argv[1:] or ['check']
     if args == ['check']:
         check(c)
+    elif args[0] == 'model':
+        check(c)
+        for v in (args[1:] or list(MODEL_VARIANTS)):
+            run_model(c, v)
     else:
         shapes = list(PROMPTS) if args == ['all'] else args
         check(c)
