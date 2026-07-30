@@ -35,6 +35,17 @@ SHADOW_MARGIN = 60   # how far above the rig hem the shadow strip starts
 MODEL_CHEST, MODEL_ANKLE, MODEL_CX = 550, 1400, 358
 RIG_CHEST, RIG_ANKLE = 332, 1300
 
+# cartoon-shader cleanup
+WHITE_FABRIC_DIST = 90   # interior nearer to white than this => the garment IS pale; skip
+OUTLINE_FRACTION = 0.45  # closer to white than this share of the fabric's distance => outline
+RIM_BAND = 25            # MinFilter kernel: outline seeds are sought within ~12px of the edge
+STRAY_FRACTION = 0.10    # components smaller than this share of the largest are dropped
+GAP_WHITE = 70           # distance-to-white below which a region counts as background white
+GAP_ASPECT = 4.0         # height/width at or above this looks like a gap, not a garment part
+GAP_CENTRED = 0.12       # and its centre must be within this share of the width of centre
+OUTLINE_GROW = 6         # px the outline cut may grow inward; bounded so it cannot
+                         # tunnel through to interior white like a suit's shirt
+
 
 def bbox(mask):
     ys, xs = np.where(mask)
@@ -71,6 +82,127 @@ def scanline_fill(passable):
                 xs = np.flatnonzero(nrow[lo:hi + 1])
                 stack.extend((int(lo + i), ny) for i in xs)
     return seen
+
+
+def flood_from(seeds, passable):
+    """Reachable set from `seeds`, travelling only through `passable`."""
+    h, w = passable.shape
+    seen = np.zeros((h, w), bool)
+    ys, xs = np.where(seeds & passable)
+    stack = list(zip(xs.tolist(), ys.tolist()))
+    while stack:
+        x, y = stack.pop()
+        if seen[y, x] or not passable[y, x]:
+            continue
+        row = passable[y]
+        lo = x
+        while lo > 0 and row[lo - 1] and not seen[y, lo - 1]:
+            lo -= 1
+        hi = x
+        while hi < w - 1 and row[hi + 1] and not seen[y, hi + 1]:
+            hi += 1
+        seen[y, lo:hi + 1] = True
+        for ny in (y - 1, y + 1):
+            if 0 <= ny < h:
+                nxs = np.flatnonzero(passable[ny, lo:hi + 1] & ~seen[ny, lo:hi + 1])
+                stack.extend((int(lo + i), ny) for i in nxs)
+    return seen
+
+
+def components(mask):
+    """Connected components of `mask`, largest first, as (size, mask) pairs."""
+    remaining = mask.copy()
+    out = []
+    while remaining.any():
+        ys, xs = np.where(remaining)
+        seed = np.zeros_like(mask)
+        seed[ys[0], xs[0]] = True
+        comp = flood_from(seed, mask)
+        out.append((int(comp.sum()), comp))
+        remaining &= ~comp
+    return sorted(out, key=lambda c: -c[0])
+
+
+def clean_alpha(rgb, alpha, label=''):
+    """Strip the cartoon shader's white outline, contact shadows and stray blobs.
+
+    bake_natural only removes background that is reachable from the image border, which
+    was enough for photographs. The cartoon restyle draws a light outline around each
+    garment and lays a soft shadow under the hem, and both sit *inside* the silhouette,
+    so they survived as opaque white — a rim around the cocktail skirt, a stripe down the
+    suit trousers, a disc under the bridal gown.
+
+    The test is relative to each garment's own fabric, as with the earlier rim fix: a
+    white bridal gown is legitimately near-white all over, so measuring how far this
+    garment's interior sits from white and only stripping pixels much closer to white
+    than that keeps it intact while cleaning a crimson gown aggressively.
+    """
+    a = np.asarray(alpha).astype(int)
+    opaque = a > 128
+    if not opaque.any():
+        return alpha
+
+    to_white = np.sqrt(((255 - rgb) ** 2).sum(-1))
+    deep = np.asarray(Image.fromarray(np.where(opaque, 255, 0).astype(np.uint8), 'L')
+                      .filter(ImageFilter.MinFilter(CORE_ERODE))).astype(int) > 128
+    if not deep.any():
+        deep = opaque
+    fabric_dist = float(np.median(to_white[deep]))
+
+    arr = np.asarray(alpha).copy()
+    if fabric_dist > WHITE_FABRIC_DIST:
+        cutoff = fabric_dist * OUTLINE_FRACTION
+        whiteish = opaque & (to_white < cutoff)
+        # seed on the outer band, then grow inward through connected white-ish pixels, so a
+        # wedge of outline is removed whole rather than leaving its inner half behind
+        inner = np.asarray(Image.fromarray(np.where(opaque, 255, 0).astype(np.uint8), 'L')
+                           .filter(ImageFilter.MinFilter(RIM_BAND))).astype(int) > 128
+        band = opaque & ~inner
+        # Growth must be BOUNDED. An unlimited flood through connected white-ish pixels
+        # travelled from the trouser outline all the way into the suit's white shirt and
+        # deleted it, leaving bare skin in the jacket's V. The outline is only a few px
+        # thick, so grow a few px and stop.
+        kill = band & whiteish
+        for _ in range(OUTLINE_GROW):
+            grown = np.asarray(Image.fromarray(np.where(kill, 255, 0).astype(np.uint8), 'L')
+                               .filter(ImageFilter.MaxFilter(3))).astype(int) > 128
+            nxt = grown & whiteish
+            if nxt.sum() == kill.sum():
+                break
+            kill = nxt
+        arr[kill] = 0
+        print(f'  {label}fabric {fabric_dist:.0f} from white, cut <{cutoff:.0f}: '
+              f'{int(kill.sum())}px of outline/shadow removed')
+    else:
+        print(f'  {label}fabric {fabric_dist:.0f} from white — pale garment, outline cut skipped')
+
+    # The gap between trouser legs is background, but the cartoon shader closes it at the
+    # hem so the border flood cannot reach it and it survives as a white stripe. It cannot
+    # simply be "interior white removed": the suit's white shirt is the same colour. They
+    # separate on shape and position — a leg gap is tall, narrow, low and dead centre
+    # (suit h/w 6.7, jumpsuit 26), whereas the shirt is short, wide and high (h/w 2.6) and
+    # sporty's white bands are highlights sitting well off the centre line.
+    if fabric_dist > WHITE_FABRIC_DIST:
+        gb = bbox(arr > 128)
+        gcx, gmid, gw = (gb[0] + gb[2]) / 2, (gb[1] + gb[3]) / 2, gb[2] - gb[0]
+        for size, comp in components((arr > 128) & (to_white < GAP_WHITE)):
+            ys, xs = np.where(comp)
+            h_, w_ = ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+            if (h_ / max(w_, 1) >= GAP_ASPECT and (ys.min() + ys.max()) / 2 > gmid
+                    and abs((xs.min() + xs.max()) / 2 - gcx) <= gw * GAP_CENTRED):
+                arr[comp] = 0
+                print(f'  {label}removed leg-gap stripe {size}px ({w_}x{h_})')
+
+    # drop stray blobs: contact shadows and specks. Two-piece outfits are real, so keep
+    # anything within a tenth of the biggest piece.
+    comps = components(arr > 128)
+    if comps:
+        biggest = comps[0][0]
+        for size, comp in comps[1:]:
+            if size < biggest * STRAY_FRACTION:
+                arr[comp] = 0
+                print(f'  {label}dropped stray blob of {size}px')
+    return Image.fromarray(arr)
 
 
 def bake_natural(shape, src, out=None):
@@ -112,6 +244,7 @@ def bake_natural(shape, src, out=None):
 
     alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8), 'L')
     alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+    alpha = clean_alpha(np.asarray(img).astype(float), alpha)
 
     rgba = img.convert('RGBA')
     rgba.putalpha(alpha)
