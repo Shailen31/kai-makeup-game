@@ -21,13 +21,18 @@
                               depth controlnet: bright = nearest the camera, so the
                               body reads as a rounded form instead of a flat plane
    optional: &c=%23c0163c&c2=%237a0a25  */
-import { DRESS } from '../../assets/js/parts.js';
+import { DRESS, ACC, SHOES } from '../../assets/js/parts.js';
 
 const q = new URLSearchParams(location.search);
 const shape = q.get('shape') || 'gown';
 const mode = q.get('mode') || 'flat';
-const art = DRESS[shape];
-if (!art) throw new Error(`unknown shape: ${shape}. have: ${Object.keys(DRESS).join(', ')}`);
+/* Accessories and shoes are small objects, so they render tightly cropped into a square
+   canvas instead of the full body frame — a choker occupying 2% of a 720x1456 frame gives
+   the generator almost nothing to work with. */
+const SETS = { dress: DRESS, acc: ACC, shoes: SHOES };
+const slot = q.get('slot') || 'dress';
+const art = (SETS[slot] || DRESS)[shape];
+if (!art) throw new Error(`unknown ${slot}: ${shape}. have: ${Object.keys(SETS[slot] || DRESS).join(', ')}`);
 
 const flat = mode === 'flat';
 const c = q.get('c') || '#c0163c';
@@ -45,7 +50,15 @@ const CH = +(q.get('h') || 1408);
 document.documentElement.style.width = document.body.style.width = CW + 'px';
 document.documentElement.style.height = document.body.style.height = CH + 'px';
 
-const SVG = (inner) => `<svg width="${CW}" height="${CH}" viewBox="0 0 300 620"
+/* pad the item's own view box so the generator has a little air around the object */
+function tightView() {
+  const [x, y, w, h] = art.view.split(/\s+/).map(Number);
+  const pad = Math.max(w, h) * 0.18;
+  const side = Math.max(w, h) + pad * 2;
+  return `${x + w / 2 - side / 2} ${y + h / 2 - side / 2} ${side} ${side}`;
+}
+const VIEWBOX = slot === 'dress' ? '0 0 300 620' : tightView();
+const SVG = (inner) => `<svg width="${CW}" height="${CH}" viewBox="${VIEWBOX}"
     xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
 
 document.body.style.background = flat ? '#ffffff' : '#000000';

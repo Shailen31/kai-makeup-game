@@ -47,7 +47,7 @@ export function renderDoll(outfit, skin, opts = {}) {
     return renderModel(outfit, {
       shoes: drawItem(get(outfit.shoes)),
       dress: drawOutfit(get(outfit.dress)),
-      accs: accs.map(drawItem).join(''),
+      accItems: accs,
     }, opts);
   }
 

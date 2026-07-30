@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><base href="/"><title>accessory placement</title>
+<style>
+ body{margin:0;background:#0f0a14;color:#f4ecff;font:11px Verdana,sans-serif;
+      display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:8px}
+ figure{margin:0;text-align:center}
+ .stage{aspect-ratio:300/620;border-radius:10px;overflow:hidden;
+        background:linear-gradient(180deg,#3b2246,#6b3a63 60%,#231428)}
+ .stage svg{width:100%;height:100%}
+ figcaption{padding:3px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+import { renderDoll } from '/assets/js/doll.js';
+import { itemsInSlot } from '/assets/js/catalog.js';
+const one=(slot,shape,n=0)=>itemsInSlot(slot).filter(i=>i.shape===shape)[n];
+const base={ hair:one('hair','long').id, dress:one('dress','cocktail').id,
+  shoes:one('shoes','heels').id, lips:one('lips','matte').id,
+  eyes:one('eyes','soft').id, blush:one('blush','peach').id };
+const SHAPES=['hat','tiara','shades','earrings','choker','necklace','scarf','gloves','bag'];
+const panels=[['none',[]], ...SHAPES.map(s=>[s,[s]]),
+  ['tiara+necklace+gloves',['tiara','necklace','gloves']],
+  ['hat+shades+bag',['hat','shades','bag']]];
+document.body.innerHTML = panels.map(([label,shapes])=>{
+  const look={...base, acc:shapes.map(s=>one('acc',s).id)};
+  return `<figure><div class="stage">${renderDoll(look,'#f4d0b8')}</div>
+    <figcaption>${label}</figcaption></figure>`;
+}).join('');
+</script></body></html>

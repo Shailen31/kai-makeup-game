@@ -48,7 +48,11 @@ export const photoSrc = (shape) => `assets/img/garments/${shape}.webp`;
 export function photoFilter(shape, hex) {
   const base = GARMENT_BASE[shape];
   if (!base) return null;
+  return filterFor(base, hex);
+}
 
+/** the recolour itself, reusable for any baked asset that has a known base colour */
+export function filterFor(base, hex) {
   const b = hexToHsl(base);
   const t = hexToHsl(hex);
 

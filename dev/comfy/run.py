@@ -378,6 +378,61 @@ def stylise(c, src, dst, prompt, seed):
     print(f'  {Path(dst).name} ({Path(dst).stat().st_size // 1024}KB)')
 
 
+# ---------------------------------------------- accessories
+# Small objects, generated tightly cropped in a square frame, then placed on the model at
+# measured coordinates rather than scaled into the old vector rig's boxes.
+ACC_STYLE = (
+    " Render it as a cute stylised 3D cartoon accessory in the look of a modern animated "
+    "family film: smooth simplified forms, soft cel shading, gentle highlights, no "
+    "photographic texture. The object sits by itself, centred, with nobody wearing or "
+    "holding it — no person, no doll, no head, no hands, no body parts anywhere — on a plain "
+    "flat pure white background. Keep the same outline, position and size as the input "
+    "shape. Wholesome and kid-friendly, no text."
+)
+ACC_PROMPTS = {
+    'tiara': "Turn the flat shape into a delicate gold tiara: a slim curved band rising to a "
+             "centre point, set with small sparkling gems. ",
+    'hat': "Turn the flat shape into a wide-brimmed straw sun hat seen from the front: a "
+           "rounded crown above a broad flat brim, with a ribbon band. ",
+    'shades': "Turn the flat shape into a pair of chunky sunglasses seen from the front: two "
+              "dark tinted lenses joined by a bridge, with thick frames. ",
+    'earrings': "Turn the flat shapes into a matching pair of gold drop earrings: a small stud "
+                "with a teardrop hanging beneath it, one on the left and one on the right, with "
+                "empty space between them. ",
+    'choker': "Turn the flat shape into a slim black velvet choker necklace: a short flat band "
+              "with a small round charm at its centre. ",
+    'necklace': "Turn the flat shape into a fine gold pendant necklace: a thin chain curving "
+                "down to a single round jewelled pendant. ",
+    'scarf': "Turn the flat shape into a soft silk scarf: loosely folded around an invisible "
+             "neck with one end trailing down, gentle rounded folds. ",
+    'gloves': "Turn the flat shapes into a matching pair of long satin opera gloves standing "
+              "upright side by side, one for each arm, with empty space between them. ",
+    'bag': "Turn the flat shape into a small structured handbag: a rounded body with a short "
+           "top handle and a clasp. ",
+}
+ACC_PROMPTS = {k: v + ACC_STYLE for k, v in ACC_PROMPTS.items()}
+
+
+def run_acc(c, shape):
+    src = HERE / 'qwen-in' / f'a_{shape}.png'
+    if not src.exists():
+        sys.exit(f'missing {src} — render it with dev/comfy/ctl.html?slot=acc')
+    graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
+    graph.pop('_comment', None)
+    graph[N_IMAGE]['inputs']['image'] = c.upload(src)
+    graph[N_POS]['inputs']['prompt'] = ACC_PROMPTS[shape]
+    graph[N_NEG]['inputs']['prompt'] = NEGATIVE
+    graph[N_SAMPLER]['inputs']['seed'] = 8600 + list(ACC_PROMPTS).index(shape)
+    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/acc_{shape}'
+    print(f'acc {shape}: queueing')
+    imgs = c.wait(c.queue(graph))
+    dst = OUT / f'acc_{shape}_raw.png'
+    dst.write_bytes(c.fetch(imgs[0]))
+    print(f'acc {shape}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
+    import bake
+    bake.bake_acc(shape, dst)
+
+
 def run_model(c, variant):
     graph = json.loads(MODEL_WORKFLOW.read_text(encoding='utf-8'))
     graph.pop('_comment', None)
@@ -431,6 +486,10 @@ if __name__ == '__main__':
                 stylise(c, OUT / f'{shape}_raw.png', OUT / f'cartoon_{shape}.png',
                         CARTOON_GARMENT, 9300 + i)
                 bake.bake_natural(shape, OUT / f'cartoon_{shape}.png')
+    elif args[0] == 'acc':
+        check(c)
+        for shape in (args[1:] or list(ACC_PROMPTS)):
+            run_acc(c, shape)
     elif args[0] == 'hair':
         check(c)
         import bake

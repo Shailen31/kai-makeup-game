@@ -426,6 +426,28 @@ def place_on_canvas(im, box, scale, paste):
     return out
 
 
+def bake_acc(shape, src, out=None):
+    """Bake a generated accessory: drop the background, keep its own shape, crop tight.
+
+    Unlike garments these are not scaled to any rig box — model.js places each one at
+    measured coordinates on the model, so the asset just needs to be a clean cut-out
+    whose bounding box IS the object.
+    """
+    out = out or ROOT / f'assets/img/acc/{shape}.webp'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.open(src).convert('RGB')
+    a = np.asarray(img).astype(int)
+    bg = scanline_fill((a >= BG_THRESH).all(2))
+    alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8), 'L')
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+    alpha = clean_alpha(a.astype(float), alpha, label=f'{shape} ')
+    rgba = img.convert('RGBA')
+    rgba.putalpha(alpha)
+    gb = bbox(np.asarray(rgba)[..., 3].astype(int) > 8)
+    rgba.crop(gb).save(out, 'WEBP', quality=90, method=6)
+    print(f'  {shape}: cropped to {gb[2]-gb[0]}x{gb[3]-gb[1]} | {out.stat().st_size // 1024}KB')
+
+
 def bake_hair_set(styles, variant='a', ref='pony', src_tpl='hair_{v}_{s}_raw.png'):
     """Bake the hairstyle variants through ONE shared transform.
 

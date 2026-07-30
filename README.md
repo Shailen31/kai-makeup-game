@@ -35,6 +35,7 @@ assets/js/
   game.js               state, screens, input wiring
 assets/img/garments/    15 baked dress photos
 assets/img/model/       cartoon model per hairstyle + makeup masks
+assets/img/acc/         9 baked accessory cut-outs
 dev/comfy/              asset generation pipeline (build-time only)
 ```
 
@@ -78,7 +79,13 @@ was given. `hue-rotate` cannot add chroma to a near-grey photo, so colourways th
 can't be reached that way — an emerald version of the charcoal suit, say — keep the
 vector path. Both paths are live simultaneously; nothing special is needed to mix them.
 
-Everything else on the doll is still vector: hair, shoes, accessories, makeup, body.
+Accessories are baked cut-outs too, but they are not scaled into any rig box — each is
+placed at coordinates measured on the model with `dev/comfy/grid.py` (ears at rig x117 and
+x182, neck y203..217, hands at x100 and x190). Paired assets have their box solved rather
+than guessed: the two earrings sit at 0.2 and 0.8 of their asset's width, so the box width
+and aspect follow from where they must land.
+
+Shoes are the last vector layer, mapped onto the model's feet by a group transform.
 
 ## The rating system
 
