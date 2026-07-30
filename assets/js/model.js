@@ -12,7 +12,7 @@
    which is the one approximate part of this file.
 =========================================================== */
 import { itemById, SLOTS } from './catalog.js';
-import { clamp, round } from './util.js';
+import { clamp, round, hexToHsl } from './util.js';
 import { filterFor } from './garments.js';
 
 export const MODEL = 'a';
@@ -60,10 +60,39 @@ export function accImage(item) {
   return `<image href="assets/img/acc/${item.shape}.webp" x="${p.x}" y="${p.y}"`
     + ` width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMid meet"${style}/>`;
 }
-/* Rig shoe box (x104..196, y546..586) onto the model's measured feet: rig y536..560,
-   x125..177. Uniform 0.6 keeps each shoe's own proportions. Measured, not guessed —
-   an earlier estimate put the soles at y602 and the shoes floated below her. */
-const FEET_T = 'translate(150 536) scale(0.6) translate(-150 -546)';
+/* Shoes are baked pairs now, not vector. Each asset is one connected piece, so placement
+   is a single rule: 60 units wide centred on the model's feet (measured at rig x125..177)
+   with the sole sitting on her sole line at rig y562. Height follows each asset's own
+   aspect so nothing is squashed — boots are tall, sandals are flat. */
+const SHOE_W = 60, SHOE_SOLE = 562;
+const SHOE_ASPECT = {
+  heels: 1.62, sandals: 2.77, flats: 1.87, boots: 1.02, platform: 1.54, sneakers: 1.96,
+};
+export const hasShoePhoto = (item) => !!(item && SHOE_ASPECT[item.shape]);
+export function shoeBox(shape) {
+  const h = SHOE_W / SHOE_ASPECT[shape];
+  return { x: 150 - SHOE_W / 2, y: SHOE_SOLE - h, w: SHOE_W, h };
+}
+const SHOE_BASE = {
+  heels: '#c0163c', sandals: '#e8b13a', flats: '#ffc9d8',
+  boots: '#161528', platform: '#e8b13a', sneakers: '#33333c',
+};
+export function shoeImage(item) {
+  const b = shoeBox(item.shape);
+  const f = filterFor(SHOE_BASE[item.shape], item.colour);
+  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
+  return `<image href="assets/img/shoes/${item.shape}.webp" x="${b.x}" y="${b.y}"`
+    + ` width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid meet"${style}/>`;
+}
+
+/* Hair colour. The catalogue has 7 colours per style; generating 7 models per style would
+   be 49 renders, so the hair region is masked once per style (dev/comfy/hairmask.py) and
+   tinted live. "color" blending takes the hue and chroma of the tint while keeping the
+   render's own luminance, which preserves the shading — but it cannot lighten, so a pale
+   target like platinum gets an extra screen pass proportional to how much lighter it is
+   than the base hair. */
+const HAIR_BASE_L = 0.19;   // measured median hair luminance, #3d2b26
+const hairMask = (style) => IMG(`${MODEL}-${style}-hair`);
 
 /* makeup intensity (0..5) -> tint opacity, per slot */
 const OPACITY = {
@@ -81,6 +110,21 @@ export function hairImage(outfit) {
 }
 
 /** the three mask <mask> defs, keyed per render so ids never collide */
+function hairTint(outfit, uid) {
+  const hair = get(outfit.hair);
+  if (!hair) return '';
+  const style = HAIR_SHAPES.includes(hair.shape) ? hair.shape : 'long';
+  const { l } = hexToHsl(hair.colour);
+  const lift = clamp((l - HAIR_BASE_L) * 1.15, 0, 0.85);
+  const mask = `<mask id="hm-${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="300"`
+    + ` height="620"><image href="${hairMask(style)}" x="0" y="0" width="300" height="620"`
+    + ` preserveAspectRatio="xMidYMid meet"/></mask>`;
+  const rect = (fill, blend, o) => `<rect x="0" y="0" width="300" height="620" fill="${fill}"`
+    + ` opacity="${round(o, 2)}" mask="url(#hm-${uid})" style="mix-blend-mode:${blend}"/>`;
+  return `<defs>${mask}</defs>${rect(hair.colour, 'color', 1)}`
+    + (lift > 0.02 ? rect(hair.colour, 'screen', lift) : '');
+}
+
 function maskDefs(uid) {
   return ['lips', 'eyes', 'blush'].map((n) =>
     `<mask id="mk-${n}-${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="620">`
@@ -113,8 +157,9 @@ export function renderModel(outfit, vector, opts = {}) {
     <defs>${maskDefs(uid)}</defs>
     <image href="${hairImage(outfit)}" x="0" y="0" width="300" height="620"
            preserveAspectRatio="xMidYMid meet"/>
+    ${hairTint(outfit, uid)}
     ${makeupTints(outfit, uid)}
-    ${vector.shoes ? `<g transform="${FEET_T}">${vector.shoes}</g>` : ''}
+    ${vector.shoes || ''}
     ${vector.dress || ''}
     ${(vector.accItems || []).map((it) => (hasAccPhoto(it) ? accImage(it) : '')).join('')}
   </svg>`;

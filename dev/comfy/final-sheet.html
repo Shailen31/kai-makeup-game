@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><base href="/"><title>final check</title>
+<style>
+ body{margin:0;background:#15101c;color:#f4ecff;font:11px Verdana,sans-serif;padding:8px}
+ h3{color:#ff8fc0;font-size:12px;margin:14px 0 5px;text-transform:uppercase;letter-spacing:1px}
+ .row{display:flex;gap:6px;flex-wrap:wrap}
+ figure{margin:0;text-align:center}
+ .stage{width:160px;aspect-ratio:300/620;border-radius:10px;overflow:hidden;
+        background:linear-gradient(180deg,#3b2246,#6b3a63 60%,#231428)}
+ .stage svg{width:100%;height:100%}
+ .zoom{width:120px;aspect-ratio:1;border-radius:8px;background:#2a1638;overflow:hidden}
+ .zoom svg{width:100%;height:100%}
+ figcaption{padding:3px 0;color:#b79bcb}
+</style></head><body>
+<div id="out"></div>
+<script type="module">
+import { renderDoll, renderThumb } from '/assets/js/doll.js';
+import { itemsInSlot } from '/assets/js/catalog.js';
+const out=document.getElementById('out');
+const one=(s,sh,n=0)=>itemsInSlot(s).filter(i=>i.shape===sh)[n];
+const base={ hair:one('hair','long').id, dress:one('dress','cocktail').id,
+  lips:one('lips','matte').id, eyes:one('eyes','soft').id, blush:one('blush','peach').id, acc:[] };
+
+out.insertAdjacentHTML('beforeend','<h3>shoes on the model</h3><div class="row">'+
+ ['heels','sandals','flats','boots','platform','sneakers'].map(sh=>{
+   const look={...base, shoes:one('shoes',sh).id};
+   return `<figure><div class="stage">${renderDoll(look,'#f4d0b8')}</div><figcaption>${sh}</figcaption></figure>`;
+ }).join('')+'</div>');
+
+out.insertAdjacentHTML('beforeend','<h3>hair colours (long)</h3><div class="row">'+
+ itemsInSlot('hair').filter(i=>i.shape==='long').map(it=>
+   `<figure><div class="zoom">${renderThumb(it,'#f4d0b8')}</div>
+    <figcaption>${it.name.split(' · ')[1]}</figcaption></figure>`).join('')+'</div>');
+
+out.insertAdjacentHTML('beforeend','<h3>hair styles, full body</h3><div class="row">'+
+ ['long','pony','bob','curls','bun','braids','pixie'].map((sh,i)=>{
+   const col=itemsInSlot('hair').filter(x=>x.shape===sh)[i%7];
+   const look={...base, hair:col.id, shoes:one('shoes','heels').id};
+   return `<figure><div class="stage">${renderDoll(look,'#f4d0b8')}</div>
+     <figcaption>${sh} · ${col.name.split(' · ')[1]}</figcaption></figure>`;
+ }).join('')+'</div>');
+</script></body></html>

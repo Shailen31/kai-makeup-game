@@ -413,24 +413,43 @@ ACC_PROMPTS = {
 ACC_PROMPTS = {k: v + ACC_STYLE for k, v in ACC_PROMPTS.items()}
 
 
-def run_acc(c, shape):
-    src = HERE / 'qwen-in' / f'a_{shape}.png'
+SHOE_PROMPTS = {
+    'heels': "Turn the flat shapes into a matching pair of elegant high-heeled court shoes "
+             "standing side by side, pointed toes facing the viewer, slim stiletto heels. ",
+    'sandals': "Turn the flat shapes into a matching pair of flat strappy summer sandals side "
+               "by side, thin straps across the foot, flat soles. ",
+    'flats': "Turn the flat shapes into a matching pair of soft ballet flats side by side, "
+             "rounded toes, a low flat sole and a small bow. ",
+    'boots': "Turn the flat shapes into a matching pair of ankle boots side by side, with a "
+             "short shaft, a rounded toe and a low block heel. ",
+    'platform': "Turn the flat shapes into a matching pair of retro platform shoes side by "
+                "side, with a thick chunky sole and a high block heel. ",
+    'sneakers': "Turn the flat shapes into a matching pair of chunky low-top trainers side by "
+                "side, with laces, a rubber toe cap and a white sole. ",
+}
+SHOE_PROMPTS = {k: v + ACC_STYLE for k, v in SHOE_PROMPTS.items()}
+
+
+def run_acc(c, shape, slot='acc'):
+    tag = 'a' if slot == 'acc' else 's'
+    prompts = ACC_PROMPTS if slot == 'acc' else SHOE_PROMPTS
+    src = HERE / 'qwen-in' / f'{tag}_{shape}.png'
     if not src.exists():
-        sys.exit(f'missing {src} — render it with dev/comfy/ctl.html?slot=acc')
+        sys.exit(f'missing {src} — render it with dev/comfy/ctl.html?slot={slot}')
     graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     graph.pop('_comment', None)
     graph[N_IMAGE]['inputs']['image'] = c.upload(src)
-    graph[N_POS]['inputs']['prompt'] = ACC_PROMPTS[shape]
+    graph[N_POS]['inputs']['prompt'] = prompts[shape]
     graph[N_NEG]['inputs']['prompt'] = NEGATIVE
-    graph[N_SAMPLER]['inputs']['seed'] = 8600 + list(ACC_PROMPTS).index(shape)
-    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/acc_{shape}'
-    print(f'acc {shape}: queueing')
+    graph[N_SAMPLER]['inputs']['seed'] = 8600 + list(prompts).index(shape) + (0 if slot == 'acc' else 40)
+    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/{slot}_{shape}'
+    print(f'{slot} {shape}: queueing')
     imgs = c.wait(c.queue(graph))
-    dst = OUT / f'acc_{shape}_raw.png'
+    dst = OUT / f'{slot}_{shape}_raw.png'
     dst.write_bytes(c.fetch(imgs[0]))
-    print(f'acc {shape}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
+    print(f'{slot} {shape}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
     import bake
-    bake.bake_acc(shape, dst)
+    bake.bake_acc(shape, dst, out=ROOT / f'assets/img/{slot}/{shape}.webp')
 
 
 def run_model(c, variant):
@@ -486,6 +505,10 @@ if __name__ == '__main__':
                 stylise(c, OUT / f'{shape}_raw.png', OUT / f'cartoon_{shape}.png',
                         CARTOON_GARMENT, 9300 + i)
                 bake.bake_natural(shape, OUT / f'cartoon_{shape}.png')
+    elif args[0] == 'shoes':
+        check(c)
+        for shape in (args[1:] or list(SHOE_PROMPTS)):
+            run_acc(c, shape, 'shoes')
     elif args[0] == 'acc':
         check(c)
         for shape in (args[1:] or list(ACC_PROMPTS)):

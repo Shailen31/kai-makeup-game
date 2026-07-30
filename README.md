@@ -38,6 +38,7 @@ assets/js/
 assets/img/garments/    15 baked dress photos
 assets/img/model/       cartoon model per hairstyle + makeup masks
 assets/img/acc/         9 baked accessory cut-outs
+assets/img/shoes/       6 baked shoe pairs
 dev/comfy/              asset generation pipeline (build-time only)
 ```
 
@@ -87,7 +88,19 @@ x182, neck y203..217, hands at x100 and x190). Paired assets have their box solv
 than guessed: the two earrings sit at 0.2 and 0.8 of their asset's width, so the box width
 and aspect follow from where they must land.
 
-Shoes are the last vector layer, mapped onto the model's feet by a group transform.
+Shoes are baked pairs too. Each asset is one connected piece, so placement is a single
+rule: 60 units wide, centred on the model's feet, with the sole on her sole line at rig
+y562 and the height taken from the asset's own aspect — boots are tall, sandals are flat.
+
+Hair colour is tinted live. The catalogue has 7 colours per style, and generating a model
+per combination would be 49 renders, so `dev/comfy/hairmask.py` isolates the hair region
+once per style and the browser recolours it: `mix-blend-mode: color` takes the tint's hue
+and chroma while keeping the render's own luminance, so the shading survives. That cannot
+lighten, so a pale target like platinum also gets a `screen` pass scaled to how much
+lighter it is than the base hair. Eyes and brows are excluded from the mask, or they would
+turn pink along with the hair.
+
+Nothing in the game is drawn from vector art any more.
 
 ## The rating system
 

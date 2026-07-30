@@ -14,7 +14,8 @@
 import { SCENES } from './parts.js';
 import { itemById } from './catalog.js';
 import { hasPhoto, garmentImage } from './garments.js';
-import { renderModel, hairImage, accImage, hasAccPhoto, accBox } from './model.js';
+import { renderModel, hairImage, accImage, hasAccPhoto, accBox,
+         shoeImage, hasShoePhoto, shoeBox } from './model.js';
 
 /* Dresses are remapped onto the model's body, so they sit lower and wider than the
    rig box the old thumbnail crop assumed. */
@@ -23,10 +24,6 @@ const PHOTO_THUMB_VIEW = '8 215 284 390';
 const MODEL_HEAD_VIEW = '96 58 108 152';
 const MODEL_FACE_VIEW = '112 122 76 76';
 
-const legStub = (skin) => `
-  <path d="M124 430 L118 548 h30 l6 -118z" fill="${skin}"/>
-  <path d="M176 430 L182 548 h-30 l-6 -118z" fill="${skin}"/>`;
-
 const get = (id) => (id ? itemById(id) : null);
 const drawItem = (it) => (it ? it.art.draw(it.colour, it.colour2) : '');
 
@@ -34,7 +31,7 @@ const drawItem = (it) => (it ? it.art.draw(it.colour, it.colour2) : '');
 export function renderDoll(outfit, skin, opts = {}) {
   const dress = get(outfit.dress);
   return renderModel(outfit, {
-    shoes: drawItem(get(outfit.shoes)),
+    shoes: hasShoePhoto(get(outfit.shoes)) ? shoeImage(get(outfit.shoes)) : '',
     dress: hasPhoto(dress) ? garmentImage(dress) : '',
     accItems: (outfit.acc || []).map(get).filter(Boolean),
   }, opts);
@@ -46,8 +43,10 @@ export function renderThumb(item, skin) {
     + ` preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
 
   if (item.slot === 'hair') {
-    return svg(MODEL_HEAD_VIEW, `<image href="${hairImage({ hair: item.id })}" x="0" y="0"`
-      + ` width="300" height="620" preserveAspectRatio="xMidYMid meet"/>`);
+    /* rendered through renderModel so the colour tint is applied — otherwise all seven
+       colourways of a style show the same brown thumbnail */
+    return svg(MODEL_HEAD_VIEW,
+      renderModel({ hair: item.id }, {}).replace(/^<svg[^>]*>|<\/svg>$/g, ''));
   }
   if (item.cat === 'makeup') {
     /* the model's own face with just this item applied, so the swatch shows its real effect */
@@ -63,8 +62,10 @@ export function renderThumb(item, skin) {
     const pad = Math.max(b.w, b.h) * 0.18;
     return svg(`${b.x - pad} ${b.y - pad} ${b.w + pad * 2} ${b.h + pad * 2}`, accImage(item));
   }
-  if (item.slot === 'shoes') {
-    return svg(item.art.view, `${legStub(skin)}${drawItem(item)}`);
+  if (item.slot === 'shoes' && hasShoePhoto(item)) {
+    const b = shoeBox(item.shape);
+    const pad = b.w * 0.12;
+    return svg(`${b.x - pad} ${b.y - pad} ${b.w + pad * 2} ${b.h + pad * 2}`, shoeImage(item));
   }
   return svg(item.art.view, drawItem(item));
 }
