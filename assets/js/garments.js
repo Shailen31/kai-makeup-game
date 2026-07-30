@@ -37,6 +37,29 @@ export const GARMENT_BASE = {
 
 export const photoSrc = (shape) => `assets/img/garments/${shape}.webp`;
 
+let seq = 0;
+
+/**
+ * Place a baked cut-out, recoloured by whichever route can actually reach the target.
+ *
+ * hue-rotate is used where both ends have chroma to work with. Duotone is used when
+ * either end does not — and the TARGET matters as much as the base: recolouring a
+ * saturated photo to charcoal or ivory used to apply saturate(0.04), which crushed the
+ * cel shading and left a flat silhouette that read exactly like the old vector art.
+ * Duotone remaps the luminance ramp instead, so the folds survive.
+ */
+export function tintedImage(href, box, baseHex, hex) {
+  const attrs = `x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"`
+    + ' preserveAspectRatio="xMidYMid meet"';
+  if (needsDuotone(baseHex) || targetNeedsDuotone(hex)) {
+    const id = `dt-${++seq}`;
+    return `<defs>${duotoneFilter(id, hex)}</defs><image href="${href}" ${attrs} filter="url(#${id})"/>`;
+  }
+  const f = filterFor(baseHex, hex);
+  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
+  return `<image href="${href}" ${attrs}${style}/>`;
+}
+
 /**
  * CSS filter that recolours a shape's photo towards `hex`, or null when the
  * recolour cannot work and the flat SVG path should be used instead.
@@ -60,12 +83,28 @@ export function photoFilter(shape, hex) {
  * very light bases go the same way — there is nothing there to rotate.
  */
 export function needsDuotone(baseHex) {
-  const { l } = hexToHsl(baseHex);
-  const h = baseHex.replace('#', '');
+  const { chroma, l } = chromaOf(baseHex);
+  return chroma < 0.25 || l < 0.22 || l > 0.85;
+}
+
+/**
+ * The same question asked of the TARGET, and it needs a stricter threshold.
+ *
+ * Reusing the base test here made pastels dusty: blush and mint have little chroma in
+ * absolute terms and are very light, so they were being duotoned when hue-rotate reaches
+ * them perfectly well and keeps them vivid. Only genuinely achromatic targets — greys,
+ * ivories, near-blacks — need the ramp remapped.
+ */
+export function targetNeedsDuotone(hex) {
+  const { chroma, l } = chromaOf(hex);
+  return chroma < 0.12 || l < 0.22 || l > 0.93;
+}
+
+function chromaOf(hex) {
+  const h = hex.replace('#', '');
   const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
   const ch = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
-  const chroma = Math.max(...ch) - Math.min(...ch);
-  return chroma < 0.25 || l < 0.22 || l > 0.85;
+  return { chroma: Math.max(...ch) - Math.min(...ch), l: hexToHsl(hex).l };
 }
 
 /**
@@ -128,14 +167,10 @@ export function filterFor(base, hex) {
   return parts.length ? parts.join(' ') : 'none';
 }
 
-/** true when this item should render as a photo rather than a vector path */
-export const hasPhoto = (item) =>
-  !!(item && item.slot === 'dress' && GARMENT_BASE[item.shape] && photoFilter(item.shape, item.colour));
+/** every dress shape has a baked photo, and every colourway now has a route to it */
+export const hasPhoto = (item) => !!(item && item.slot === 'dress' && GARMENT_BASE[item.shape]);
 
 /** the <image> element for a photographic garment, sized to the rig box */
-export function garmentImage(item, { x = 0, y = 0, w = 300, h = 620 } = {}) {
-  const f = photoFilter(item.shape, item.colour);
-  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
-  return `<image href="${photoSrc(item.shape)}" x="${x}" y="${y}" width="${w}" height="${h}"`
-    + ` preserveAspectRatio="xMidYMid meet"${style}/>`;
+export function garmentImage(item, box = { x: 0, y: 0, w: 300, h: 620 }) {
+  return tintedImage(photoSrc(item.shape), box, GARMENT_BASE[item.shape], item.colour);
 }

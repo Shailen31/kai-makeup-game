@@ -13,7 +13,7 @@
 =========================================================== */
 import { itemById, SLOTS } from './catalog.js';
 import { clamp, round, hexToHsl } from './util.js';
-import { filterFor, needsDuotone, duotoneFilter } from './garments.js';
+import { tintedImage } from './garments.js';
 
 let seq = 0;
 
@@ -54,24 +54,10 @@ const ACC_BASE = {
 export const hasAccPhoto = (item) => !!(item && ACC_PLACE[item.shape]);
 export const accBox = (shape) => ACC_PLACE[shape];
 
-/** place a baked cut-out, recoloured however its base colour allows */
-function tinted(href, box, baseHex, hex) {
-  const attrs = `x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"`
-    + ' preserveAspectRatio="xMidYMid meet"';
-  if (needsDuotone(baseHex)) {
-    const id = `dt-${++seq}`;
-    return `<defs>${duotoneFilter(id, hex)}</defs>`
-      + `<image href="${href}" ${attrs} filter="url(#${id})"/>`;
-  }
-  const f = filterFor(baseHex, hex);
-  const style = f && f !== 'none' ? ` style="filter:${f}"` : '';
-  return `<image href="${href}" ${attrs}${style}/>`;
-}
-
 export function accImage(item) {
   const p = ACC_PLACE[item.shape];
   if (!p) return '';
-  return tinted(`assets/img/acc/${item.shape}.webp`, p, ACC_BASE[item.shape], item.colour);
+  return tintedImage(`assets/img/acc/${item.shape}.webp`, p, ACC_BASE[item.shape], item.colour);
 }
 /* Shoes are baked pairs now, not vector. Each asset is one connected piece, so placement
    is a single rule: 60 units wide centred on the model's feet (measured at rig x125..177)
@@ -91,8 +77,8 @@ const SHOE_BASE = {
   boots: '#161528', platform: '#e8b13a', sneakers: '#33333c',
 };
 export function shoeImage(item) {
-  return tinted(`assets/img/shoes/${item.shape}.webp`, shoeBox(item.shape),
-                SHOE_BASE[item.shape], item.colour);
+  return tintedImage(`assets/img/shoes/${item.shape}.webp`, shoeBox(item.shape),
+                     SHOE_BASE[item.shape], item.colour);
 }
 
 /* Hair colour. The catalogue has 7 colours per style; generating 7 models per style would

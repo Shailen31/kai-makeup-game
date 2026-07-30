@@ -100,13 +100,21 @@ lighten, so a pale target like platinum also gets a `screen` pass scaled to how 
 lighter it is than the base hair. Eyes and brows are excluded from the mask, or they would
 turn pink along with the hair.
 
-Recolouring picks one of two routes per asset. Where the base has usable chroma,
-`hue-rotate` shifts it. Where it does not — black sunglasses, a white glove, pale ballet
-flats — an SVG duotone filter flattens the asset to luminance and maps that ramp onto the
-target colour, which works from either end and keeps the cel shading, because the shading
-*is* the ramp. HSL saturation cannot be used to choose between them: `#f4ece0` reports
-s=0.48 despite being near-white, since saturation is relative to lightness. Absolute
-chroma plus lightness extremes is the test.
+Recolouring picks one of two routes per item, and **both ends** of the recolour decide it.
+Where the base and the target both have chroma to work with, `hue-rotate` shifts the hue.
+Where either does not, an SVG duotone filter flattens the asset to luminance and remaps
+that ramp onto the target colour: it works from either end and keeps the cel shading,
+because the shading *is* the ramp.
+
+The target matters as much as the base. Recolouring a saturated dress photo to charcoal or
+ivory used to apply `saturate(0.04)`, which crushed the shading and left a flat silhouette
+indistinguishable from the old vector art. The two ends also need different thresholds —
+reusing the base's test on targets pulled pastels like blush and mint into duotone and made
+them dusty, when `hue-rotate` reaches them perfectly well. Bases go duotone below 0.25
+chroma; targets only below 0.12.
+
+HSL saturation cannot be used for either test, since it is relative to lightness: `#f4ece0`
+reports s=0.48 despite being near-white. Absolute chroma is the measure.
 
 Nothing in the game is drawn from vector art any more.
 

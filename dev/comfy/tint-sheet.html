@@ -14,8 +14,9 @@
 import { renderThumb } from '/assets/js/doll.js';
 import { itemsInSlot } from '/assets/js/catalog.js';
 const out=document.getElementById('out');
-for (const [slot,shapes] of [['acc',['shades','choker','hat','gloves']],
-                             ['shoes',['boots','sneakers','flats']]]) {
+const DRESSES=['tennis','tshirt','skater','sundress','kaftan','shirt','mini','boho',
+  'slip','sheath','sequin','cocktail','gown','ballgown','bridal'];
+for (const [slot,shapes] of [['dress',DRESSES]]) {
   for (const sh of shapes) {
     const items=itemsInSlot(slot).filter(i=>i.shape===sh);
     out.insertAdjacentHTML('beforeend',`<h3>${sh} — ${items.length} colourways</h3><div class="row">`+
