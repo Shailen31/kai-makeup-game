@@ -304,8 +304,8 @@ HAIR_PROMPTS = {
 }
 
 
-def run_hair(c, variant, style):
-    src = OUT / f'model_{variant}_raw.png'
+def run_hair(c, variant, style, src=None):
+    src = Path(src) if src else OUT / f'model_{variant}_raw.png'
     graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     graph.pop('_comment', None)
     graph[N_IMAGE]['inputs']['image'] = c.upload(src)
@@ -322,6 +322,65 @@ def run_hair(c, variant, style):
     dst.write_bytes(c.fetch(imgs[0]))
     print(f'hair {style}: -> {dst.name} ({dst.stat().st_size // 1024}KB)')
     return dst
+
+
+# ---------------------------------------------------------------- cartoon style pass
+# Photoreal assets looked good in isolation but read as uncanny on a game screen, and every
+# alignment imperfection showed. Restyling everything as a soft 3D cartoon is both more
+# kid-friendly and far more forgiving. Run as an edit over the existing raws so the pose,
+# framing and colours survive — a fresh generation would not land in the same place.
+# The first attempt said "cute stylised 3D cartoon character" and qwen read that as chibi:
+# the head went from an eighth of body height to a third, which put the garments over her
+# face and the makeup masks above her head. Proportions have to be pinned explicitly, and
+# chibi has to be named in the negative — restyling is wanted, reshaping is not.
+CARTOON_KEEP = (
+    " This is a fashion figure: keep realistic adult human body proportions exactly as they "
+    "are, with the head about one eighth of the total height. Do not enlarge the head, do not "
+    "shorten the limbs, do not make her chibi, doll-like or child-shaped. Keep the exact same "
+    "pose, framing, position in the frame, outline and colours, and keep the plain flat pure "
+    "white background. Wholesome and kid-friendly. No text, no watermark, nothing added."
+)
+# Asking it to "redraw as a cute cartoon character" restyled AND reshaped, twice. Framing the
+# job as applying a shader to fixed geometry is what finally held the proportions: the model
+# has something concrete to preserve instead of a character brief to reinterpret.
+CARTOON_MODEL = (
+    "Apply a smooth stylised 3D animation shader to this photograph without changing its "
+    "geometry at all. The silhouette, height, limb lengths, head size and pose must match the "
+    "input pixel for pixel — only the rendering changes: matte simplified skin with soft cel "
+    "shading, softly stylised hair in smooth shaped clumps, gently enlarged friendly eyes, "
+    "plain flat white background. Adult fashion model proportions, small head relative to the "
+    "body, long legs." + CARTOON_KEEP
+)
+CARTOON_GARMENT = (
+    "Apply a smooth stylised 3D animation shader to this garment without changing its geometry "
+    "at all. The outline, size and position must match the input pixel for pixel — only the "
+    "rendering changes: smooth simplified fabric with soft cel shading, clean rounded folds "
+    "instead of fine wrinkles, gentle highlights, no photographic weave or texture detail. "
+    # The first cartoon pass invented a chibi girl wearing four of the garments. The negative
+    # prompt cannot stop it — the Lightning LoRA pins cfg to 1.0, where negatives are inert —
+    # so the positive has to state that the garment is empty.
+    "This is an empty piece of clothing photographed by itself with nobody wearing it: there is "
+    "no person, no doll, no mannequin, no head, no arms and no legs anywhere in the picture, "
+    "just the garment floating on a plain flat pure white background." + CARTOON_KEEP
+)
+
+CARTOON_NEG = ("chibi, super deformed, big head, bobblehead, funko, child body, stubby limbs, "
+               "shortened legs, photograph, photorealistic, skin pores, blemishes, harsh "
+               "shadow, gritty, sexy, revealing, different pose, cropped, text, watermark")
+
+
+def stylise(c, src, dst, prompt, seed):
+    """One qwen-image-edit pass that changes only the rendering style."""
+    graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
+    graph.pop('_comment', None)
+    graph[N_IMAGE]['inputs']['image'] = c.upload(Path(src))
+    graph[N_POS]['inputs']['prompt'] = prompt
+    graph[N_NEG]['inputs']['prompt'] = CARTOON_NEG
+    graph[N_SAMPLER]['inputs']['seed'] = seed
+    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/cartoon_{Path(dst).stem}'
+    imgs = c.wait(c.queue(graph))
+    Path(dst).write_bytes(c.fetch(imgs[0]))
+    print(f'  {Path(dst).name} ({Path(dst).stat().st_size // 1024}KB)')
 
 
 def run_model(c, variant):
@@ -355,6 +414,28 @@ if __name__ == '__main__':
         check(c)
         for v in (args[1:] or list(MODEL_VARIANTS)):
             run_model(c, v)
+    elif args[0] == 'cartoon':
+        check(c)
+        import bake
+        what = args[1] if len(args) > 1 else 'all'
+        if what in ('all', 'hair', 'base'):
+            # Restyling each hair variant separately moved each one's geometry by a different
+            # amount, so the shared fit no longer held and masks drifted on two of the seven.
+            # Cartoon the base ONCE, then cut the hairstyles from that single cartoon body.
+            print('cartoon base:')
+            stylise(c, OUT / 'model_a_raw.png', OUT / 'model_ac_raw.png', CARTOON_MODEL, 9099)
+        if what in ('all', 'hair'):
+            styles = list(HAIR_PROMPTS)
+            for s in styles:
+                print(f'cartoon hair {s}:')
+                run_hair(c, 'ac', s, src=OUT / 'model_ac_raw.png')
+            bake.bake_hair_set(styles, variant='a', src_tpl='hair_ac_{s}_raw.png')
+        if what in ('all', 'garments'):
+            for i, shape in enumerate(PROMPTS):
+                print(f'cartoon garment {shape}:')
+                stylise(c, OUT / f'{shape}_raw.png', OUT / f'cartoon_{shape}.png',
+                        CARTOON_GARMENT, 9300 + i)
+                bake.bake_natural(shape, OUT / f'cartoon_{shape}.png')
     elif args[0] == 'hair':
         check(c)
         import bake

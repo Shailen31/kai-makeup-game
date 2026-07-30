@@ -18,7 +18,7 @@ const SHAPES=[['','bare'],['gown','carpet'],['bridal','chapel'],['cocktail','car
   ['jumpsuit','office'],['street','street'],['sporty','sport'],['swimsuit','beach']];
 document.body.innerHTML = SHAPES.map(([shape,theme])=>`
  <figure><div class="stage" style="background:${sceneFor(themeById(theme||'studio'))}">
-   <img src="/assets/img/model/${M}.webp?v=${v}">
+   <img src="/assets/img/model/${M}-long.webp?v=${v}">
    ${shape?`<img src="/assets/img/garments/${shape}.webp?v=${v}">`:''}
  </div><figcaption>${shape||'model '+M}</figcaption></figure>`).join('');
 </script></body></html>

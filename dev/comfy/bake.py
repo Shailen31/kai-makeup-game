@@ -30,6 +30,11 @@ SHADOW_LUM = 222     # soft contact shadows are lighter than this...
 SHADOW_SAT = 0.10    # ...and near-grey; both required, and must connect to the border
 SHADOW_MARGIN = 60   # how far above the rig hem the shadow strip starts
 
+# Where the cartoon model's body actually is, in canvas pixels, measured with grid.py.
+# Garments are generated against the old vector rig, so they get remapped onto these.
+MODEL_CHEST, MODEL_ANKLE, MODEL_CX = 550, 1400, 358
+RIG_CHEST, RIG_ANKLE = 332, 1300
+
 
 def bbox(mask):
     ys, xs = np.where(mask)
@@ -129,6 +134,21 @@ def bake_natural(shape, src, out=None):
         rgba = Image.new('RGBA', rgba.size, (0, 0, 0, 0))
         rgba.paste(piece, ((rb[0] + rb[2]) // 2 - piece.width // 2, rb[1]))
         print(f'  scaled x{scale:.2f} to rig height, top-anchored at y{rb[1]}')
+
+        # The vector rig was an eight-heads-tall figure; the cartoon model has a much larger
+        # head, so its chest line sits at y550 rather than y332 and its ankles at y1400
+        # rather than y1300. Garments anchored to the rig therefore covered her face. Remap
+        # rig space onto the model's body: one scale and one offset, measured with grid.py,
+        # which preserves each garment's own neckline height relative to the others.
+        k = (MODEL_ANKLE - MODEL_CHEST) / (RIG_ANKLE - RIG_CHEST)
+        gb2 = bbox(np.asarray(rgba)[..., 3].astype(int) > 8)
+        piece = rgba.crop(gb2)
+        piece = piece.resize((max(1, round(piece.width * k)), max(1, round(piece.height * k))),
+                             Image.LANCZOS)
+        rgba = Image.new('RGBA', rgba.size, (0, 0, 0, 0))
+        rgba.paste(piece, (round(MODEL_CX - piece.width / 2),
+                           round(MODEL_CHEST + (gb2[1] - RIG_CHEST) * k)))
+        print(f'  remapped to model: x{k:.3f}, top y{round(MODEL_CHEST + (gb2[1] - RIG_CHEST) * k)}')
         alpha = rgba.split()[3]
     rgba.save(out, 'WEBP', quality=88, method=6) if out.suffix == '.webp' else rgba.save(out)
 
@@ -273,7 +293,7 @@ def place_on_canvas(im, box, scale, paste):
     return out
 
 
-def bake_hair_set(styles, variant='a', ref='pony'):
+def bake_hair_set(styles, variant='a', ref='pony', src_tpl='hair_{v}_{s}_raw.png'):
     """Bake the hairstyle variants through ONE shared transform.
 
     Fitting each variant on its own landmarks gave scale factors from 0.806 to 0.920 and
@@ -285,7 +305,8 @@ def bake_hair_set(styles, variant='a', ref='pony'):
     the body within a pixel or two, so the fit is measured once on the reference style
     (pulled-back hair, cleanest landmarks) and applied verbatim to all of them.
     """
-    ref_img = Image.open(ROOT / f'dev/comfy/out/hair_{variant}_{ref}_raw.png').convert('RGB')
+    src_of = lambda st: ROOT / 'dev/comfy/out' / src_tpl.format(v=variant, s=st)
+    ref_img = Image.open(src_of(ref)).convert('RGB')
     ref_alpha, _ = model_alpha(ref_img)
     lm = model_landmarks(ref_alpha)
     scale = (to_canvas(560) - to_canvas(148)) / max(1, lm['bottom'] - lm['shoulder'])
@@ -294,7 +315,7 @@ def bake_hair_set(styles, variant='a', ref='pony'):
           f"scale x{scale:.3f} paste y{paste_y}")
 
     for style in styles:
-        raw = ROOT / f'dev/comfy/out/hair_{variant}_{style}_raw.png'
+        raw = src_of(style)
         img = Image.open(raw).convert('RGB')
         alpha, _ = model_alpha(img)
         rgba = img.convert('RGBA')

@@ -16,7 +16,7 @@ const tint=(n,s,i)=>`<rect x="0" y="0" width="300" height="620" fill="${s[0]}" o
    mask="url(#m-${n}-${i})" style="mix-blend-mode:multiply"/>`;
 const GARMENT=new URLSearchParams(location.search).get('g');
 document.body.innerHTML = STYLES.map((st,i)=>`
- <figure><svg viewBox="${GARMENT?'0 0 300 620':'96 10 108 132'}" xmlns="http://www.w3.org/2000/svg">
+ <figure><svg viewBox="${GARMENT?'0 0 300 620':'100 58 100 130'}" xmlns="http://www.w3.org/2000/svg">
    <defs>${['lips','eyes','blush'].map(n=>`<mask id="m-${n}-${i}" maskUnits="userSpaceOnUse"
      x="0" y="0" width="300" height="620"><image href="${IMG(M+'-mask-'+n)}" x="0" y="0"
      width="300" height="620" preserveAspectRatio="xMidYMid meet"/></mask>`).join('')}</defs>

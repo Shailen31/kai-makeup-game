@@ -123,6 +123,74 @@ def extract(variant, painted, box, big_size):
     return made
 
 
+# Feature geometry for the cartoon model, in canvas pixels, measured off dev/comfy/grid.py.
+#
+# Detection was tried four ways and none survived the restyle: the stylised hair breaks the
+# silhouette width profile that located the neck, so the face box collapsed onto the forehead
+# and every mask landed on her brow. There is exactly ONE model and all seven hair variants
+# share one transform, so measured constants are both simpler and more trustworthy than a
+# detector that has been wrong four times. Re-measure with grid.py if the model changes.
+CARTOON_FACE = {
+    'eyes': [(316, 340), (400, 340)],   # iris centres; face centre line is x358
+    'eye_w': 48, 'eye_h': 46,
+    'lips': (358, 419), 'lip_w': 80, 'lip_h': 24,
+    'blush': [(298, 376), (418, 376)], 'blush_w': 66, 'blush_h': 40,
+}
+
+
+def manual_masks(variant, face=None):
+    """Build the three masks from measured canvas coordinates."""
+    face = face or CARTOON_FACE
+    src = ROOT / f'assets/img/model/{variant}.webp'
+    im = Image.open(src).convert('RGBA')
+    W, H = im.size
+    yy, xx = np.mgrid[0:H, 0:W]
+    ellipse = lambda cx, cy, rx, ry: np.clip(
+        1.22 - np.sqrt(((xx - cx) / max(rx, 1)) ** 2 + ((yy - cy) / max(ry, 1)) ** 2), 0, 1)
+
+    shapes = {}
+    lid = np.zeros((H, W))
+    for cx, cy in face['eyes']:
+        lid = np.maximum(lid, ellipse(cx, cy - face['eye_h'] * 0.42,
+                                      face['eye_w'] * 0.56, face['eye_h'] * 0.40))
+    shapes['eyes'] = lid
+
+    blush = np.zeros((H, W))
+    for cx, cy in face['blush']:
+        blush = np.maximum(blush, ellipse(cx, cy, face['blush_w'] * 0.5, face['blush_h'] * 0.5))
+    shapes['blush'] = blush
+
+    lx, ly = face['lips']
+    shapes['lips'] = ellipse(lx, ly, face['lip_w'] * 0.5, face['lip_h'] * 0.62)
+
+    for name, m in shapes.items():
+        img_m = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8), 'L')
+        img_m = img_m.filter(ImageFilter.GaussianBlur(4 if name == 'blush' else 2.5))
+        out = ROOT / f'assets/img/model/{variant}-mask-{name}.webp'
+        img_m.save(out, 'WEBP', quality=82, method=6)
+        cov = np.asarray(img_m).astype(int) > 20
+        cys, cxs = np.where(cov)
+        print(f'  {name:6} x{cxs.min()}-{cxs.max()} y{cys.min()}-{cys.max()} '
+              f'| {out.stat().st_size // 1024}KB')
+
+    # overlay for verification
+    from PIL import ImageDraw
+    flat = Image.new('RGBA', im.size, (255, 255, 255, 255))
+    flat.alpha_composite(im)
+    dbg = flat.convert('RGB').crop((230, 150, 500, 470))
+    d = ImageDraw.Draw(dbg)
+    ring = lambda cx, cy, rx, ry, col: d.ellipse(
+        [cx - rx - 230, cy - ry - 150, cx + rx - 230, cy + ry - 150], outline=col, width=2)
+    for cx, cy in face['eyes']:
+        ring(cx, cy, face['eye_w'] / 2, face['eye_h'] / 2, (0, 200, 255))
+        ring(cx, cy - face['eye_h'] * 0.42, face['eye_w'] * 0.56, face['eye_h'] * 0.40, (0, 255, 0))
+    for cx, cy in face['blush']:
+        ring(cx, cy, face['blush_w'] / 2, face['blush_h'] / 2, (255, 130, 0))
+    ring(lx, ly, face['lip_w'] / 2, face['lip_h'] * 0.62, (255, 0, 255))
+    dbg.resize((dbg.width * 2, dbg.height * 2), Image.LANCZOS).save(OUT / f'mask-debug-{variant}.png')
+    print(f'  overlay -> out/mask-debug-{variant}.png')
+
+
 def auto_masks(variant, src_variant=None):
     """Measure features on the BAKED canvas, so masks need no transform at all.
 
