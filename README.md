@@ -29,9 +29,12 @@ assets/js/
   parts.js              SVG shape library (the paper doll + every garment)
   catalog.js            shapes x colourways -> ~260 tagged items
   themes.js             9 contest briefs + the 3 judges
+  garments.js           photographic outfit layers + per-colourway recolour
   doll.js               layers worn items into one SVG; tray thumbnails
   scoring.js            the rating system
   game.js               state, screens, input wiring
+assets/img/garments/    11 baked outfit photos, ~350KB total
+dev/comfy/              asset generation pipeline (build-time only)
 ```
 
 Everything is drawn from a fixed 300x620 SVG coordinate space. The landmarks are
@@ -49,6 +52,23 @@ it will line up with every hairstyle, shoe and accessory.
 `shape` points at an SVG function in `parts.js`, `ways` are colourways. Each
 `shape x colourway` becomes one item, so a handful of shapes yields a large
 wardrobe cheaply. Makeup adds `intensity` (0 bare .. 5 full drama).
+
+## Photographic garments
+
+Outfits render as photos rather than flat vector paths where an asset exists.
+`assets/img/garments/<shape>.webp` holds one image per outfit shape, generated with
+Qwen-Image-Edit 2509 from a flat render of that shape's own SVG path — so the photo
+lines up with the rig instead of the rig bending to the photo. Full pipeline and the
+prompts live in `dev/comfy/README.md`.
+
+The catalogue has 63 outfit items because each shape ships in several colourways, but
+there are only 11 images: `garments.js` recolours one photo per colourway with a CSS
+filter derived from the HSL delta between the item's colour and the colour the generator
+was given. `hue-rotate` cannot add chroma to a near-grey photo, so colourways that
+can't be reached that way — an emerald version of the charcoal suit, say — keep the
+vector path. Both paths are live simultaneously; nothing special is needed to mix them.
+
+Everything else on the doll is still vector: hair, shoes, accessories, makeup, body.
 
 ## The rating system
 

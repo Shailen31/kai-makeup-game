@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>garment sheet</title>
+<style>
+ body{margin:0;background:#0f0a14;color:#f4ecff;font:11px Verdana,sans-serif;
+      display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:8px}
+ figure{margin:0;text-align:center}
+ .stage{aspect-ratio:300/620;border-radius:10px;overflow:hidden;position:relative}
+ .stage svg,.stage img{position:absolute;inset:0;width:100%;height:100%}
+ figcaption{padding:4px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+import { renderDoll, sceneFor } from '../../assets/js/doll.js';
+import { itemsInSlot } from '../../assets/js/catalog.js';
+import { themeById } from '../../assets/js/themes.js';
+const one=(slot,shape,n=0)=>itemsInSlot(slot).filter(i=>i.shape===shape)[n];
+const SHAPES=[['gown','carpet'],['bridal','chapel'],['cocktail','carpet'],['suit','office'],
+  ['sundress','beach'],['mini','club'],['boho','garden'],['jumpsuit','office'],
+  ['street','street'],['sporty','sport'],['swimsuit','beach']];
+const v=Date.now();
+document.body.innerHTML = SHAPES.map(([shape,theme])=>{
+  const look={ hair:one('hair','long').id, dress:null, shoes:one('shoes','heels').id,
+    lips:one('lips','bold').id, eyes:one('eyes','smoky').id, blush:one('blush','rosy').id, acc:[] };
+  return `<figure><div class="stage" style="background:${sceneFor(themeById(theme))}">
+    ${renderDoll(look,'#f4d0b8').replace('</svg>',
+      `<image href="/assets/img/garments/${shape}.webp?v=${v}" x="0" y="0" width="300" height="620"
+        preserveAspectRatio="xMidYMid meet"/></svg>`)}
+    </div><figcaption>${shape}</figcaption></figure>`;
+}).join('');
+</script></body></html>

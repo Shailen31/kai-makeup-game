@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>control image render</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;width:704px;height:1408px}
+  svg{display:block}
+</style>
+</head>
+<body>
+<script type="module">
+/* Renders one garment shape into the 704x1408 canvas the flux graphs expect.
+   The rig is 300x620; preserveAspectRatio letterboxes it, so the output stays
+   in the same coordinate space the game uses and the generated result can be
+   masked back through the identical path.
+
+   ?shape=gown&mode=flat   -> colour fill on white, for 03-garment-img2img
+   ?shape=gown&mode=mask   -> white silhouette on black, for a canny/edge controlnet
+   ?shape=gown&mode=depth  -> cylindrical depth ramp inside the silhouette, for a
+                              depth controlnet: bright = nearest the camera, so the
+                              body reads as a rounded form instead of a flat plane
+   optional: &c=%23c0163c&c2=%237a0a25  */
+import { DRESS } from '../../assets/js/parts.js';
+
+const q = new URLSearchParams(location.search);
+const shape = q.get('shape') || 'gown';
+const mode = q.get('mode') || 'flat';
+const art = DRESS[shape];
+if (!art) throw new Error(`unknown shape: ${shape}. have: ${Object.keys(DRESS).join(', ')}`);
+
+const flat = mode === 'flat';
+const c = q.get('c') || '#c0163c';
+const c2 = q.get('c2') || '#7a0a25';
+
+/* the shape drawn in pure white doubles as an SVG mask */
+const white = art.draw('#ffffff', '#ffffff');
+
+/* Canvas size is overridable: qwen-image-edit runs the input through
+   FluxKontextImageScale, which resamples to its nearest supported bucket. Rendering
+   straight to that bucket (720x1456) avoids a needless resample. The rig letterboxes
+   inside whatever canvas it gets, so the garment's own aspect is never distorted. */
+const CW = +(q.get('w') || 704);
+const CH = +(q.get('h') || 1408);
+document.documentElement.style.width = document.body.style.width = CW + 'px';
+document.documentElement.style.height = document.body.style.height = CH + 'px';
+
+const SVG = (inner) => `<svg width="${CW}" height="${CH}" viewBox="0 0 300 620"
+    xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
+
+document.body.style.background = flat ? '#ffffff' : '#000000';
+
+if (mode === 'flat' || mode === 'mask') {
+  document.body.insertAdjacentHTML('beforeend', SVG(mode === 'flat' ? art.draw(c, c2) : white));
+} else if (mode === 'depth') {
+  /* The ramp has to span the garment, not the canvas — a full-width gradient only
+     grazes its middle and comes out almost flat. So measure the real bbox first. */
+  document.body.insertAdjacentHTML('beforeend', SVG(`<g id="probe">${white}</g>`));
+  const box = document.getElementById('probe').getBBox();
+  document.body.innerHTML = '';
+  document.body.insertAdjacentHTML('beforeend', SVG(`
+    <defs>
+      <mask id="silhouette" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="620">
+        ${white}
+      </mask>
+      <linearGradient id="ramp" gradientUnits="userSpaceOnUse"
+                      x1="${box.x}" y1="0" x2="${box.x + box.width}" y2="0">
+        <stop offset="0"    stop-color="#2e2e2e"/>
+        <stop offset="0.12" stop-color="#6e6e6e"/>
+        <stop offset="0.3"  stop-color="#c8c8c8"/>
+        <stop offset="0.5"  stop-color="#ffffff"/>
+        <stop offset="0.7"  stop-color="#c8c8c8"/>
+        <stop offset="0.88" stop-color="#6e6e6e"/>
+        <stop offset="1"    stop-color="#2e2e2e"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="300" height="620" fill="url(#ramp)" mask="url(#silhouette)"/>`));
+} else {
+  throw new Error(`unknown mode: ${mode}. use flat, mask or depth`);
+}
+</script>
+</body>
+</html>

@@ -6,8 +6,10 @@
 ================================================================= */
 import { body, face, SCENES } from './parts.js';
 import { itemById } from './catalog.js';
+import { hasPhoto, garmentImage } from './garments.js';
 
 const VIEW = '0 0 300 620';
+const PHOTO_THUMB_VIEW = '6 128 288 434';
 
 const headBlank = (skin) => `
   <ellipse cx="109" cy="90" rx="7" ry="10" fill="${skin}"/>
@@ -20,6 +22,10 @@ const legStub = (skin) => `
 
 const get = (id) => (id ? itemById(id) : null);
 const drawItem = (it) => (it ? it.art.draw(it.colour, it.colour2) : '');
+
+/* outfits prefer a baked photo when one exists for the shape, falling back to
+   the vector path when the colourway can't be reached by recolouring it */
+const drawOutfit = (it) => (!it ? '' : hasPhoto(it) ? garmentImage(it) : drawItem(it));
 
 /** full model. outfit = {hair,dress,shoes,lips,eyes,blush,acc:[]} */
 export function renderDoll(outfit, skin, opts = {}) {
@@ -35,7 +41,7 @@ export function renderDoll(outfit, skin, opts = {}) {
     ${drawItem(get(outfit.eyes))}
     ${lips ? lips.art.draw(lips.colour) : defaultLips()}
     ${drawItem(get(outfit.shoes))}
-    ${drawItem(get(outfit.dress))}
+    ${drawOutfit(get(outfit.dress))}
     ${hair && hair.art.over ? hair.art.over(hair.colour) : ''}
     ${hair ? hair.art.front(hair.colour) : ''}
     ${accs.map(drawItem).join('')}
@@ -48,7 +54,9 @@ const defaultLips = () => `
 
 /** tray thumbnail — same art, tighter viewBox, plus just enough context to read */
 export function renderThumb(item, skin) {
-  const v = item.art.view;
+  /* photographic outfits drape wider than the vector path they replaced, so the
+     path's tight thumbnail crop would clip the skirt — frame the whole rig box */
+  const v = hasPhoto(item) ? PHOTO_THUMB_VIEW : item.art.view;
   let inner;
   if (item.slot === 'hair') {
     inner = `${item.art.back(item.colour)}${headBlank(skin)}`
@@ -59,6 +67,10 @@ export function renderThumb(item, skin) {
     inner = `${legStub(skin)}${item.art.draw(item.colour, item.colour2)}`;
   } else if (item.slot === 'acc') {
     inner = `${headBlank(skin)}${item.art.draw(item.colour, item.colour2)}`;
+  } else if (hasPhoto(item)) {
+    /* the photo spans the whole rig, so the tray's tighter viewBox crops
+       straight to the garment — no separate thumbnail asset needed */
+    inner = garmentImage(item);
   } else {
     inner = item.art.draw(item.colour, item.colour2);
   }

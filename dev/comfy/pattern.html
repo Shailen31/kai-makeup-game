@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>fabric pattern proof</title>
+<style>
+ body{margin:0;background:#191021;color:#f4ecff;font:12px Verdana,sans-serif;display:flex;gap:8px;padding:10px}
+ figure{margin:0;text-align:center}
+ svg{background:#2a1638;border:1px solid #4a2b5e;border-radius:10px;display:block}
+ figcaption{padding:4px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+import { DRESS, HAIR, SHOES } from '../../assets/js/parts.js';
+const SCALES=[48,110,180,260];
+const TEX = SCALES.map(s=>['tex/silk.png',`tile ${s}u`]);
+const gown = DRESS.gown;
+document.body.innerHTML = TEX.map(([src,label],i)=>`
+ <figure><svg width="300" height="620" viewBox="0 0 300 620" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+     <pattern id="p${i}" patternUnits="userSpaceOnUse" width="${SCALES[i]}" height="${SCALES[i]}">
+       <image href="${src}" x="0" y="0" width="${SCALES[i]}" height="${SCALES[i]}"/>
+     </pattern>
+   </defs>
+   <g class="tex">${gown.draw('#ffffff','#dddddd')}</g>
+ </svg><figcaption>${label}</figcaption></figure>`).join('');
+// swap the flat fills for the pattern — same paths, untouched geometry
+document.querySelectorAll('svg').forEach((svg,i)=>{
+  svg.querySelectorAll('.tex path').forEach(p=>{
+    p.setAttribute('fill', `url(#p${i})`);
+    if (p.getAttribute('stroke')) p.setAttribute('stroke', `url(#p${i})`);
+  });
+});
+</script></body></html>

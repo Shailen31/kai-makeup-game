@@ -1,0 +1,109 @@
+{
+  "_comment": "Phase 3a - realistic garment locked to the SVG rig, no extra model downloads. The flat SVG render is VAE-encoded and re-imagined at denoise 0.72. Alpha is applied afterwards using the same SVG as a mask, so no background-removal node is needed.",
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "flux1-dev-fp8.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "kairo_ctl_gown_flat.png",
+      "upload": "image"
+    }
+  },
+  "2": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "A crimson silk evening gown, cut out and isolated on a pure flat white background. Narrow floor-length column silhouette, straight fitted skirt falling vertically with no flare and no train, sleeveless fitted bodice. The satin drapes cleanly with soft specular highlights. Front view, flat even studio lighting, e-commerce packshot of the garment alone, sharp fabric detail, empty white space surrounding the garment on all sides.",
+      "clip": [
+        "1",
+        1
+      ]
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1",
+        1
+      ]
+    }
+  },
+  "8": {
+    "class_type": "FluxGuidance",
+    "inputs": {
+      "guidance": 2.8,
+      "conditioning": [
+        "2",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "4",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 301,
+      "steps": 24,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 0.72,
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "8",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "11",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "5",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    }
+  },
+  "7": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "kairo/garment_gown",
+      "images": [
+        "6",
+        0
+      ]
+    }
+  }
+}

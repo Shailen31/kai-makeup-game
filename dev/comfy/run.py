@@ -1,0 +1,241 @@
+"""Queue a garment through ComfyUI and bake the result into a rig-aligned asset.
+
+    python run.py check                 # auth + node availability only
+    python run.py gown                  # one shape
+    python run.py gown cocktail suit    # several
+    python run.py all                   # every shape in PROMPTS
+
+Reads COMFY_URL and COMFY_API_KEY from ../../.env (gitignored). Values are never
+printed or passed on a command line. Stdlib only — no new dependencies.
+"""
+import json, mimetypes, os, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+WORKFLOW = HERE / '05-garment-qwen.api.json'
+OUT = HERE / 'out'
+
+# node ids in 05-garment-qwen.api.json
+N_IMAGE, N_POS, N_NEG, N_SAVE, N_SAMPLER = '78', '433:111', '433:110', '469', '433:3'
+
+
+def load_env():
+    env = {}
+    f = ROOT / '.env'
+    if not f.exists():
+        sys.exit('.env not found — copy .env.example and fill it in')
+    for line in f.read_text(encoding='utf-8-sig').splitlines():
+        line = line.strip().lstrip('export ').strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        k, v = line.split('=', 1)
+        env[k.strip()] = v.strip().strip('"').strip("'")
+    url = env.get('COMFY_URL', '').rstrip('/')
+    key = env.get('COMFY_API_KEY', '')
+    if not url:
+        sys.exit('COMFY_URL missing from .env')
+    return url, key
+
+
+class Comfy:
+    """Minimal ComfyUI client. The auth scheme isn't documented for this instance,
+    so probe once and remember which header the server actually accepts."""
+
+    def __init__(self, url, key):
+        self.url, self.key = url, key
+        self.scheme = None
+
+    def _headers(self, scheme):
+        if not self.key or scheme == 'none':
+            return {}
+        return {'Authorization': f'Bearer {self.key}'} if scheme == 'bearer' else {'X-API-KEY': self.key}
+
+    def _open(self, req, scheme):
+        for k, v in self._headers(scheme).items():
+            req.add_header(k, v)
+        return urllib.request.urlopen(req, timeout=180)
+
+    def request(self, path, data=None, headers=None, raw=False):
+        schemes = [self.scheme] if self.scheme else ['bearer', 'x-api-key', 'none']
+        last = None
+        for s in schemes:
+            req = urllib.request.Request(f'{self.url}{path}', data=data)
+            for k, v in (headers or {}).items():
+                req.add_header(k, v)
+            try:
+                with self._open(req, s) as r:
+                    body = r.read()
+                    # An unauthenticated request is redirected to Okta SSO, which answers
+                    # HTTP 200 with an HTML login page. So status alone proves nothing —
+                    # the response has to actually be what we asked for.
+                    ct = r.headers.get('content-type', '')
+                    host_changed = urllib.parse.urlsplit(r.url).netloc != urllib.parse.urlsplit(self.url).netloc
+                    if host_changed or (not raw and 'json' not in ct):
+                        last = f'{path}: redirected to SSO / non-JSON ({ct.split(";")[0]})'
+                        continue
+                    self.scheme = s
+                    return body if raw else json.loads(body or b'{}')
+            except urllib.error.HTTPError as e:
+                last = f'HTTP {e.code} on {path}'
+                if e.code not in (401, 403):
+                    raise SystemExit(f'{last}: {e.read()[:300].decode(errors="replace")}')
+            except urllib.error.URLError as e:
+                raise SystemExit(f'cannot reach {self.url}: {e.reason}')
+        raise SystemExit(f'{last} — no accepted auth header (tried Bearer, X-API-KEY, none)')
+
+    def upload(self, path: Path):
+        b = '----kairo'
+        ctype = mimetypes.guess_type(path.name)[0] or 'image/png'
+        body = (
+            f'--{b}\r\nContent-Disposition: form-data; name="image"; filename="{path.name}"\r\n'
+            f'Content-Type: {ctype}\r\n\r\n'.encode() + path.read_bytes() +
+            f'\r\n--{b}\r\nContent-Disposition: form-data; name="overwrite"\r\n\r\ntrue\r\n--{b}--\r\n'.encode()
+        )
+        r = self.request('/upload/image', body, {'Content-Type': f'multipart/form-data; boundary={b}'})
+        return r.get('name', path.name)
+
+    def queue(self, graph):
+        r = self.request('/prompt', json.dumps({'prompt': graph}).encode(),
+                         {'Content-Type': 'application/json'})
+        if 'prompt_id' not in r:
+            raise SystemExit(f'queue rejected: {json.dumps(r)[:600]}')
+        return r['prompt_id']
+
+    def wait(self, pid, timeout=900):
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            h = self.request(f'/history/{pid}')
+            if pid in h:
+                entry = h[pid]
+                status = entry.get('status', {})
+                if status.get('status_str') == 'error' or not status.get('completed', True):
+                    msgs = status.get('messages', [])
+                    raise SystemExit(f'generation failed: {json.dumps(msgs)[:800]}')
+                imgs = [i for o in entry.get('outputs', {}).values() for i in o.get('images', [])]
+                if imgs:
+                    return imgs
+            time.sleep(2)
+        raise SystemExit(f'timed out after {timeout}s waiting on {pid}')
+
+    def fetch(self, img):
+        q = urllib.parse.urlencode({'filename': img['filename'],
+                                    'subfolder': img.get('subfolder', ''),
+                                    'type': img.get('type', 'output')})
+        return self.request(f'/view?{q}', raw=True)
+
+
+SUFFIX = ("Keep the exact same outline, position, scale and proportions as the input shape. "
+          "Do not move, resize, rotate or reshape it. Pure flat white background, nothing else "
+          "in the frame. Even studio lighting, no cast shadow on the background, sharp fabric "
+          "detail, e-commerce packshot of the garment by itself.")
+
+NEGATIVE = ("photograph of a room, furniture, stand, plinth, stool, hanger, rail, wall, floor, "
+            "window, flowers, props, human body, face, hands, arms, legs, feet, skin, text, "
+            "watermark, blurry, low detail")
+
+# Every prompt states the silhouette in words as well as pixels, because the first gown
+# run came back as a fitted mermaid cut against a straight-taper rig path, leaving a wedge
+# down each side. Hence the explicit "fills the full width of the shape" phrasing.
+PROMPTS = {
+    'gown': "Turn the flat crimson shape into a photorealistic crimson silk evening gown. The "
+            "skirt widens gradually and evenly from the waist to a wide flat hem, filling the "
+            "full width of the shape at the bottom — an even A-line, not a fitted mermaid cut. "
+            "Fitted sleeveless bodice reaching the full width of the shape at the top, softly "
+            "draped satin with gentle specular highlights along the folds. ",
+    'bridal': "Turn the flat ivory shape into a photorealistic ivory bridal gown. Full even "
+              "A-line skirt in soft layered tulle filling the full width of the shape at the hem, "
+              "fitted strapless bodice with delicate lace detail across the front, matte silk "
+              "with a subtle sheen. ",
+    'cocktail': "Turn the flat emerald shape into a photorealistic emerald green cocktail dress. "
+                "Knee-length skirt flaring evenly to fill the full width of the shape at the hem, "
+                "fitted sleeveless bodice, structured satin with crisp folds and a defined waist "
+                "seam. ",
+    'suit': "Turn the flat charcoal shape into a photorealistic charcoal grey tailored trouser "
+            "suit. Single-breasted blazer with notched lapels over a crisp white shirt, "
+            "straight-leg trousers with a pressed centre crease, matte wool weave, filling the "
+            "full width of the shape. ",
+    'sundress': "Turn the flat pale pink shape into a photorealistic blush pink cotton sundress. "
+                "Thin shoulder straps, gathered waist, light knee-length skirt flaring evenly to "
+                "the full width of the shape at the hem, soft breathable cotton with natural "
+                "creases. ",
+    'mini': "Turn the flat magenta shape into a photorealistic magenta mini dress. Short A-line "
+            "skirt filling the full width of the shape at the hem, sleeveless bodice, smooth "
+            "stretch fabric with a slight sheen and clean seams. ",
+    'boho': "Turn the flat golden yellow shape into a photorealistic golden yellow tiered maxi "
+            "dress. Three gathered tiers widening evenly to the full width of the shape at the "
+            "hem, thin shoulder straps, soft flowing crinkled cotton with visible tier seams. ",
+    'jumpsuit': "Turn the flat camel shape into a photorealistic camel coloured wide-leg "
+                "jumpsuit. Sleeveless fitted bodice, defined waist seam, long wide straight "
+                "trouser legs filling the full width of the shape. ",
+    'street': "Turn the flat charcoal shape into a photorealistic charcoal oversized hoodie worn "
+              "over a short black skirt. Chunky drawstring hood, ribbed cuffs and hem, "
+              "heavyweight brushed cotton jersey with relaxed folds, filling the full width of "
+              "the shape. ",
+    'sporty': "Turn the flat blue shape into a photorealistic bright blue athletic set. Fitted "
+              "crop sports top with flat seams above high-waisted full-length leggings, technical "
+              "stretch fabric with a matte finish, filling the full width of the shape. ",
+    'swimsuit': "Turn the flat coral shape into a photorealistic coral two-piece swimsuit. "
+                "Bandeau top and high-waisted bottoms, smooth stretch swim fabric with a slight "
+                "sheen and clean elastic edges. ",
+}
+
+SEEDS = {s: 1000 + i for i, s in enumerate(PROMPTS)}
+
+
+def check(c):
+    stats = c.request('/system_stats')
+    dev = (stats.get('devices') or [{}])[0]
+    print(f'connected — auth via {c.scheme}')
+    print(f'  comfy {stats.get("system", {}).get("comfyui_version", "?")} | '
+          f'{dev.get("name", "?")} | vram {int(dev.get("vram_total", 0) / 2**30)}GB')
+    info = c.request('/object_info')
+    need = ['LoadImage', 'UNETLoader', 'CLIPLoader', 'VAELoader', 'TextEncodeQwenImageEditPlus',
+            'FluxKontextImageScale', 'ModelSamplingAuraFlow', 'CFGNorm', 'LoraLoaderModelOnly',
+            'ComfySwitchNode', 'PrimitiveInt', 'PrimitiveFloat', 'PrimitiveBoolean',
+            'KSampler', 'VAEEncode', 'VAEDecode', 'SaveImageAdvanced']
+    missing = [n for n in need if n not in info]
+    print('  nodes:', 'all present' if not missing else f'MISSING {missing}')
+    return not missing
+
+
+def run(c, shape):
+    src = HERE / 'qwen-in' / f'q_{shape}.png'
+    if not src.exists():
+        sys.exit(f'missing input {src} — regenerate with dev/comfy/ctl.html')
+    if shape not in PROMPTS:
+        sys.exit(f'no prompt for {shape}')
+
+    graph = json.loads(WORKFLOW.read_text(encoding='utf-8'))
+    graph.pop('_comment', None)
+    name = c.upload(src)
+    graph[N_IMAGE]['inputs']['image'] = name
+    graph[N_POS]['inputs']['prompt'] = PROMPTS[shape] + SUFFIX
+    graph[N_NEG]['inputs']['prompt'] = NEGATIVE
+    graph[N_SAVE]['inputs']['filename_prefix'] = f'kairo/garment_{shape}'
+    graph[N_SAMPLER]['inputs']['seed'] = SEEDS[shape]
+
+    print(f'{shape}: uploaded {name}, queueing')
+    pid = c.queue(graph)
+    imgs = c.wait(pid)
+    OUT.mkdir(parents=True, exist_ok=True)
+    dst = OUT / f'{shape}_raw.png'
+    dst.write_bytes(c.fetch(imgs[0]))
+    print(f'{shape}: got {imgs[0]["filename"]} -> {dst.name} ({dst.stat().st_size // 1024}KB)')
+
+    import bake
+    bake.bake_natural(shape, dst)
+
+
+if __name__ == '__main__':
+    url, key = load_env()
+    print(f'comfy at {urllib.parse.urlsplit(url).netloc}  (key {"set" if key else "absent"})')
+    c = Comfy(url, key)
+    args = sys.argv[1:] or ['check']
+    if args == ['check']:
+        check(c)
+    else:
+        shapes = list(PROMPTS) if args == ['all'] else args
+        check(c)
+        for s in shapes:
+            run(c, s)

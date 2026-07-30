@@ -1,0 +1,223 @@
+"""Bake a generated garment into a rig-aligned RGBA asset.
+
+    python bake.py gown dev/comfy/out/crimsonDress.png
+
+Qwen-Image-Edit holds the silhouette well but not perfectly — the gown came back
+~58px high and 2% narrow. So rather than trusting the raw output:
+
+  1. match the garment's bounding box to the SVG silhouette's bounding box
+  2. take alpha from the SVG path itself, so the outline is exactly the rig's
+  3. erode that alpha a couple of px, because the garment's own anti-aliased
+     edge pixels are near-white and would otherwise read as a white fringe
+  4. flood any remaining white holes inside the mask from neighbouring fabric
+
+Output covers the full 720x1456 canvas, so the game can place it with
+<image x=0 y=0 width=300 height=620 preserveAspectRatio="xMidYMid meet"/> and it
+lands exactly where the flat <path> used to be.
+"""
+import sys
+from pathlib import Path
+from PIL import Image, ImageFilter
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+WHITE = 236          # >= this on all channels counts as background, not fabric
+ERODE = 5            # MinFilter kernel; 5 shaves ~2px off the alpha edge
+CORE_ERODE = 41      # MinFilter kernel isolating deep interior, for sampling real fabric
+RIM_FRACTION = 0.5   # closer to white than half the fabric's own distance => rim
+BG_THRESH = 249      # all channels at/above this AND border-connected => background
+SHADOW_LUM = 222     # soft contact shadows are lighter than this...
+SHADOW_SAT = 0.10    # ...and near-grey; both required, and must connect to the border
+SHADOW_MARGIN = 60   # how far above the rig hem the shadow strip starts
+
+
+def bbox(mask):
+    ys, xs = np.where(mask)
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+
+def scanline_fill(passable):
+    """Mark every `passable` pixel reachable from the image border.
+
+    Row-run flood fill: enqueue whole horizontal runs instead of single pixels, so a
+    1M-pixel frame resolves in a fraction of a second. Used to separate background
+    white from white *inside* the garment — a suit's shirt or an ivory bridal skirt
+    must not be punched out just for being pale.
+    """
+    h, w = passable.shape
+    seen = np.zeros((h, w), bool)
+    stack = [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)] \
+        + [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)]
+    while stack:
+        x, y = stack.pop()
+        if not passable[y, x] or seen[y, x]:
+            continue
+        row = passable[y]
+        lo = x
+        while lo > 0 and row[lo - 1] and not seen[y, lo - 1]:
+            lo -= 1
+        hi = x
+        while hi < w - 1 and row[hi + 1] and not seen[y, hi + 1]:
+            hi += 1
+        seen[y, lo:hi + 1] = True
+        for ny in (y - 1, y + 1):
+            if 0 <= ny < h:
+                nrow = passable[ny] & ~seen[ny]
+                xs = np.flatnonzero(nrow[lo:hi + 1])
+                stack.extend((int(lo + i), ny) for i in xs)
+    return seen
+
+
+def bake_natural(shape, src, out=None):
+    """Keep the garment's OWN silhouette; only drop the background.
+
+    Forcing a photographed gown into the rig's crude taper either squashes it or
+    clips the skirt. The rig path is a placement guide, not a cookie cutter — and
+    it doesn't need to be one, because the generated packshot already arrives in
+    the same 720x1456 frame, centred on the same axis (x360.5 vs the path's x360).
+    So no rescaling: just remove the background and let the dress be dress-shaped.
+
+    Background is found by flooding in from the border, so genuinely white parts
+    *inside* the garment (a suit's shirt, bridal ivory) are never punched out.
+    """
+    out = out or ROOT / f'assets/img/garments/{shape}.webp'
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src).convert('RGB')
+    w, h = img.size
+    a = np.asarray(img).astype(int)
+
+    # Background is not always pure white: several packshots include a soft grey contact
+    # shadow under the hem, which a white-only test leaves behind as a pale disc on the
+    # doll. But a looser grey test applied to the whole frame leaks *into* pale garments —
+    # ivory bridal tulle reads as light grey too, and the flood punched holes through the
+    # bodice. So the grey rule is confined to the strip below the hem, where contact
+    # shadows live and no garment does.
+    rig_mask = ROOT / f'dev/comfy/qwen-in/q_{shape}_mask.png'
+    lum_a = a.mean(2)
+    sat_a = np.where(a.max(2) > 0, (a.max(2) - a.min(2)) / np.maximum(a.max(2), 1), 0)
+    passable = (a >= BG_THRESH).all(2)
+    if rig_mask.exists():
+        rig0 = np.asarray(Image.open(rig_mask).convert('L').resize(img.size, Image.LANCZOS))
+        hem = bbox(rig0.astype(int) > 128)[3]
+        below = np.zeros((h, w), bool)
+        below[max(0, hem - SHADOW_MARGIN):] = True
+        passable |= below & (lum_a >= SHADOW_LUM) & (sat_a < SHADOW_SAT)
+    bg = scanline_fill(passable)
+
+    alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8), 'L')
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+
+    rgba = img.convert('RGBA')
+    rgba.putalpha(alpha)
+
+    # Qwen draws the right garment but ignores length: a "mini dress" came back 1.5x the
+    # rig's height and a two-piece swimsuit 2.8x, spread across the whole frame. The
+    # generated garments are internally well proportioned though, so scaling each to the
+    # rig silhouette's height — aspect preserved, so nothing is squashed — puts both size
+    # and position back under the rig's control.
+    mask_png = ROOT / f'dev/comfy/qwen-in/q_{shape}_mask.png'
+    if mask_png.exists():
+        rig = np.asarray(Image.open(mask_png).convert('L').resize(rgba.size, Image.LANCZOS))
+        rb = bbox(rig.astype(int) > 128)
+        al = np.asarray(rgba)[..., 3].astype(int)
+        gbx = bbox(al > 8)
+        scale = (rb[3] - rb[1]) / (gbx[3] - gbx[1])
+        piece = rgba.crop(gbx)
+        piece = piece.resize((max(1, round(piece.width * scale)), max(1, round(piece.height * scale))),
+                             Image.LANCZOS)
+        rgba = Image.new('RGBA', rgba.size, (0, 0, 0, 0))
+        rgba.paste(piece, ((rb[0] + rb[2]) // 2 - piece.width // 2, rb[1]))
+        print(f'  scaled x{scale:.2f} to rig height, top-anchored at y{rb[1]}')
+        alpha = rgba.split()[3]
+    rgba.save(out, 'WEBP', quality=88, method=6) if out.suffix == '.webp' else rgba.save(out)
+
+    al = np.asarray(alpha).astype(int)
+    ys, xs = np.where(al > 8)
+    print(f'  natural silhouette: x{xs.min()}-{xs.max()} y{ys.min()}-{ys.max()} '
+          f'| bg removed {bg.sum() / (w * h) * 100:.1f}% | {out.stat().st_size // 1024}KB -> {out}')
+
+
+def bake(shape, src, mask_png=None, out=None):
+    mask_png = mask_png or ROOT / f'dev/comfy/qwen-in/q_{shape}_mask.png'
+    # webp with alpha: 16KB vs 236KB for the same pixels, and the doll never renders
+    # wider than ~300px on a phone anyway
+    out = out or ROOT / f'assets/img/garments/{shape}.webp'
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    img = Image.open(src).convert('RGB')
+    mask = Image.open(mask_png).convert('L').resize(img.size, Image.LANCZOS)
+
+    gar = (np.asarray(img).astype(int) < WHITE).any(2)
+    msk = np.asarray(mask).astype(int) > 128
+    gb, mb = bbox(gar), bbox(msk)
+    print(f'  garment bbox {gb}  silhouette bbox {mb}')
+
+    # 1. align garment bbox onto silhouette bbox
+    aligned = Image.new('RGB', img.size, (255, 255, 255))
+    aligned.paste(img.crop(gb).resize((mb[2] - mb[0], mb[3] - mb[1]), Image.LANCZOS), (mb[0], mb[1]))
+
+    # 2 + 3. alpha from the rig path, eroded to kill the white fringe
+    alpha = mask.filter(ImageFilter.MinFilter(ERODE))
+
+    a = np.dstack([np.asarray(aligned).astype(np.float32), np.asarray(alpha).astype(np.float32)])
+    rgb, al = a[..., :3], a[..., 3]
+    # Anything with ANY alpha must carry fabric colour, or partial-alpha pixels holding
+    # white composite as a halo.
+    inside = al > 4
+
+    # Hole = any pixel that must be repainted with real fabric:
+    #  - flat white, where the garment didn't reach the path (its mermaid skirt is
+    #    narrower than the rig's straight taper, leaving a wedge down each side)
+    #  - the garment's own anti-aliased rim, which is light *and desaturated*
+    #
+    # Saturation is what separates rim from fabric: a satin highlight on crimson is
+    # bright but still strongly red, while a rim pixel like (230,210,215) is nearly
+    # grey. Testing on luminance alone would flatten the highlights; excluding the rim
+    # from the fill SOURCE is also the point, since otherwise the flood spreads that
+    # pale rim colour across the whole wedge — which is what it did.
+    # Fixed brightness thresholds cannot work across the wardrobe: crimson rim pixels sit
+    # near luminance 190, but an ivory bridal gown is legitimately that pale all over, so
+    # any absolute cutoff either misses the rim or eats the garment. Instead measure how
+    # far this garment's real fabric sits from white, and call anything much closer to
+    # white than that a rim.
+    deep = np.asarray(mask.filter(ImageFilter.MinFilter(CORE_ERODE))).astype(int) > 128
+    core_px = rgb[deep & ~(rgb >= WHITE).all(2)]
+    to_white = lambda v: np.sqrt(((255 - v) ** 2).sum(-1))
+    fabric_dist = float(np.median(to_white(core_px))) if len(core_px) else 255.0
+    cutoff = fabric_dist * RIM_FRACTION
+    print(f'  fabric sits {fabric_dist:.0f} from white; treating <{cutoff:.0f} as rim')
+
+    hole = inside & ((rgb >= WHITE).all(2) | (to_white(rgb) < cutoff))
+    holes0 = int(hole.sum())
+
+    # 4. flood holes from neighbouring fabric
+    for _ in range(80):
+        if not hole.any():
+            break
+        src_px = ~hole & inside
+        acc = np.zeros_like(rgb); cnt = np.zeros(rgb.shape[:2], np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            s = np.roll(np.roll(src_px, dy, 0), dx, 1)
+            v = np.roll(np.roll(rgb, dy, 0), dx, 1)
+            acc += v * s[..., None]; cnt += s
+        fill = hole & (cnt > 0)
+        rgb[fill] = acc[fill] / cnt[fill][..., None]
+        hole &= ~fill
+
+    baked = Image.fromarray(np.dstack([rgb, al]).clip(0, 255).astype(np.uint8), 'RGBA')
+    if out.suffix == '.webp':
+        baked.save(out, 'WEBP', quality=88, method=6)
+    else:
+        baked.save(out)
+    cov = (~((np.asarray(aligned).astype(int) >= WHITE).all(2)) & (al > 128)).sum() / (al > 128).sum()
+    kb = out.stat().st_size // 1024
+    print(f'  holes filled {holes0} -> {int(hole.sum())} | coverage {cov*100:.1f}% | {kb}KB -> {out}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 3:
+        sys.exit('usage: python bake.py <shape> <generated.png> [--path]')
+    shape, src = sys.argv[1], sys.argv[2]
+    print(f'baking {shape} from {src}')
+    (bake if '--path' in sys.argv else bake_natural)(shape, src)

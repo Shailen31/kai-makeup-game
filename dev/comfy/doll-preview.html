@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>garment on doll</title>
+<style>
+ body{margin:0;background:#0f0a14;color:#f4ecff;font:12px Verdana,sans-serif;display:flex;gap:8px;padding:10px}
+ figure{margin:0;text-align:center}
+ .stage{width:300px;height:620px;border-radius:12px;overflow:hidden;position:relative}
+ .stage svg{position:absolute;inset:0;width:100%;height:100%}
+ figcaption{padding:5px 0;color:#b79bcb}
+</style></head><body>
+<script type="module">
+import { renderDoll, sceneFor } from '../../assets/js/doll.js';
+import { itemsInSlot } from '../../assets/js/catalog.js';
+import { themeById } from '../../assets/js/themes.js';
+
+const one=(slot,shape,n=0)=>itemsInSlot(slot).filter(i=>i.shape===shape)[n];
+const look={ hair:one('hair','long').id, dress:one('dress','gown').id,
+  shoes:one('shoes','heels').id, lips:one('lips','bold').id,
+  eyes:one('eyes','smoky').id, blush:one('blush','rosy').id,
+  acc:[one('acc','earrings').id] };
+
+// swap the flat <path> gown for the generated PNG, same rig box so registration holds
+const IMG = `<image href="/assets/img/garments/gown.webp?v=${Date.now()}" x="0" y="0" width="300" height="620"
+   preserveAspectRatio="xMidYMid meet"/>`;
+
+function dollWithPhoto(skin){
+  const svg = renderDoll({...look, dress:null}, skin);          // doll minus the gown
+  return svg.replace('</svg>', IMG + '</svg>');                 // photo gown on top
+}
+
+const scenes=[['carpet','Red Carpet'],['club','Nightclub'],['chapel','Bridal'],['studio','Studio']];
+document.body.innerHTML =
+  `<figure><div class="stage" style="background:${sceneFor(themeById('carpet'))}">
+     ${renderDoll(look,'#f4d0b8')}</div><figcaption>flat SVG (before)</figcaption></figure>` +
+  scenes.map(([id,label])=>`<figure><div class="stage" style="background:${sceneFor(themeById(id))}">
+     ${dollWithPhoto('#f4d0b8')}</div><figcaption>photo gown — ${label}</figcaption></figure>`).join('');
+</script></body></html>
